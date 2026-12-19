@@ -1,0 +1,577 @@
+/* Ported from the Ringly design prototype's auth.css, scoped under .ringly-auth
+   instead of body, so it coexists with the Tailwind-based rest of the app. */
+
+.ringly-auth {
+  --ink: #0b0638;
+  --body: #3b3663;
+  --muted: #6a658c;
+  --violet: #4f16c4;
+  --violet-dark: #3a0d99;
+  --bright: #8b5cf6;
+  --lav: #ece6fd;
+  --page: #f8f6ff;
+  --line: #e4ddf6;
+  --edge: #cbbfec;
+  --green: #1b7a43;
+  --red: #b3123f;
+
+  background: #fff;
+  color: var(--body);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  min-height: 100vh;
+}
+.ringly-auth h1,
+.ringly-auth h2,
+.ringly-auth h3,
+.ringly-auth b,
+.ringly-auth strong {
+  color: var(--ink);
+  margin: 0;
+}
+.ringly-auth h1 {
+  font-size: clamp(30px, 3.4vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+.ringly-auth a {
+  color: var(--violet);
+  font-weight: 600;
+  text-decoration: none;
+}
+.ringly-auth a:hover {
+  text-decoration: underline;
+}
+.ringly-auth svg {
+  fill: currentColor;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.ringly-auth .form-side {
+  display: flex;
+  flex-direction: column;
+  padding: 28px clamp(20px, 5vw, 72px) 24px;
+}
+.ringly-auth .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  align-self: flex-start;
+}
+.ringly-auth .brand:hover {
+  text-decoration: none;
+}
+.ringly-auth .brand svg {
+  width: 34px;
+  height: 32px;
+}
+.ringly-auth .wrap {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 40px 0;
+}
+.ringly-auth .lead {
+  margin: 12px 0 28px;
+  font-size: 17px;
+}
+.ringly-auth label,
+.ringly-auth .lab {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 15.5px;
+  margin: 18px 0 6px;
+}
+.ringly-auth .labrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.ringly-auth .labrow label {
+  margin-bottom: 6px;
+}
+.ringly-auth .labrow a {
+  font-size: 15px;
+}
+.ringly-auth input:not([type="checkbox"], [type="radio"]),
+.ringly-auth select {
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #fff;
+  padding: 0 15px;
+  font-size: 16px;
+  color: var(--ink);
+}
+.ringly-auth input::placeholder {
+  color: #7e79a0;
+}
+.ringly-auth input:focus,
+.ringly-auth select:focus {
+  border-color: var(--violet);
+  outline: 3px solid #dccffb;
+  outline-offset: 0;
+}
+.ringly-auth input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+.ringly-auth .pw {
+  position: relative;
+}
+.ringly-auth .pw input {
+  padding-right: 76px;
+}
+.ringly-auth .pw button {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--violet);
+  font-weight: 600;
+  font-size: 15px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ringly-auth .pw button:hover {
+  background: var(--lav);
+}
+.ringly-auth .err {
+  color: var(--red);
+  font-size: 14.5px;
+  margin-top: 6px;
+}
+.ringly-auth .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 450;
+  color: var(--body);
+  margin-top: 18px;
+  cursor: pointer;
+}
+.ringly-auth .check input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--violet);
+  flex: none;
+}
+.ringly-auth .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 24px;
+  padding: 0 22px;
+  border-radius: 14px;
+  background: var(--violet);
+  color: #fff;
+  font-weight: 600;
+  font-size: 16.5px;
+  border: 0;
+  cursor: pointer;
+  text-decoration: none !important;
+}
+.ringly-auth .btn:hover {
+  background: var(--violet-dark);
+}
+.ringly-auth .btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.ringly-auth .btn.soft {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.ringly-auth .btn.soft:hover {
+  background: var(--lav);
+}
+.ringly-auth .or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0 4px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.ringly-auth .or::before,
+.ringly-auth .or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.ringly-auth .oauth {
+  margin-top: 0;
+}
+.ringly-auth .g {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--lav);
+  color: var(--violet);
+  font-weight: 700;
+  font-size: 13px;
+}
+.ringly-auth .switch {
+  margin-top: 26px;
+  text-align: center;
+}
+.ringly-auth .fine {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ringly-auth .form-side > .fine {
+  text-align: center;
+}
+.ringly-auth .note {
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-top: 22px;
+}
+.ringly-auth .ok {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--lav);
+  color: var(--violet);
+  margin-bottom: 22px;
+}
+.ringly-auth .ok svg {
+  width: 32px;
+  height: 32px;
+}
+
+.ringly-auth .panel {
+  position: relative;
+  overflow: hidden;
+  background: var(--violet);
+  color: #e6dcff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 56px clamp(28px, 5vw, 80px);
+}
+.ringly-auth .panel::before,
+.ringly-auth .panel::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: #5f27d6;
+}
+.ringly-auth .panel::before {
+  width: 560px;
+  height: 480px;
+  right: -200px;
+  top: -220px;
+  transform: rotate(-14deg);
+}
+.ringly-auth .panel::after {
+  width: 720px;
+  height: 400px;
+  left: -260px;
+  bottom: -250px;
+  transform: rotate(10deg);
+}
+.ringly-auth .panel > * {
+  position: relative;
+  z-index: 1;
+  max-width: 520px;
+  width: 100%;
+  margin-inline: auto;
+}
+.ringly-auth .panel h2 {
+  color: #fff;
+  font-size: clamp(26px, 2.6vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  margin-bottom: 26px;
+}
+.ringly-auth .bars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 96px;
+  margin-top: 34px;
+}
+.ringly-auth .bars i {
+  flex: 1;
+  max-width: 12px;
+  border-radius: 9px;
+  background: #fff;
+  opacity: 0.28;
+}
+.ringly-auth .bars i:nth-child(4n + 2) {
+  opacity: 0.5;
+}
+.ringly-auth .panel .cap {
+  font-size: 14px;
+  color: #cdbbff;
+  margin-top: 18px;
+}
+.ringly-auth .cards {
+  display: grid;
+  gap: 12px;
+}
+.ringly-auth .card {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 14px;
+  align-items: center;
+  background: #fff;
+  color: var(--body);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: 0 18px 40px rgba(25, 0, 90, 0.25);
+}
+.ringly-auth .card:nth-child(2) {
+  margin-left: 28px;
+}
+.ringly-auth .card:nth-child(3) {
+  margin-left: 56px;
+}
+.ringly-auth .card i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--lav);
+  color: var(--violet);
+}
+.ringly-auth .card i.red {
+  background: #fde8ee;
+  color: var(--red);
+}
+.ringly-auth .card b {
+  display: block;
+}
+.ringly-auth .card span {
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+/* Sign-up wizard extras */
+.ringly-auth .steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 30px;
+  counter-reset: s;
+}
+.ringly-auth .steps li {
+  counter-increment: s;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+  border-top: 4px solid var(--line);
+  padding-top: 10px;
+}
+.ringly-auth .steps li::before {
+  content: counter(s) ". ";
+}
+.ringly-auth .steps .done {
+  border-color: var(--bright);
+  color: var(--ink);
+}
+.ringly-auth .steps .current {
+  border-color: var(--violet);
+  color: var(--violet);
+}
+.ringly-auth .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+.ringly-auth .choice {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 16px;
+  margin: 10px 0 0;
+  font-weight: 450;
+  color: var(--body);
+  cursor: pointer;
+}
+.ringly-auth .choice:has(:checked) {
+  border-color: var(--violet);
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--violet);
+}
+.ringly-auth .choice input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--violet);
+  flex: none;
+}
+.ringly-auth .choice b {
+  display: block;
+}
+.ringly-auth .choice .price {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 14.5px;
+}
+.ringly-auth .choice .price b {
+  font-size: 19px;
+}
+.ringly-auth .tag {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--violet);
+  background: var(--lav);
+  border-radius: 7px;
+  padding: 1px 8px;
+}
+.ringly-auth .nav {
+  display: flex;
+  gap: 12px;
+}
+.ringly-auth .nav .btn {
+  width: auto;
+  flex: 1;
+}
+.ringly-auth .nav .soft {
+  flex: 0 0 auto;
+}
+.ringly-auth .phone {
+  background: #fff;
+  border-radius: 28px;
+  padding: 22px;
+  box-shadow: 0 24px 60px rgba(25, 0, 90, 0.3);
+  color: var(--body);
+}
+.ringly-auth .phone .top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ringly-auth .phone .top svg {
+  width: 42px;
+  height: 40px;
+}
+.ringly-auth .phone .top b {
+  display: block;
+  font-size: 17px;
+}
+.ringly-auth .phone .top span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ringly-auth .bubble {
+  background: var(--violet);
+  color: #fff;
+  border-radius: 18px 18px 18px 6px;
+  padding: 13px 16px;
+  margin-top: 16px;
+  line-height: 1.45;
+}
+.ringly-auth .todo {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+.ringly-auth .todo li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #d9ccff;
+}
+.ringly-auth .todo i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #8f68e6;
+}
+.ringly-auth .todo svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0;
+}
+.ringly-auth .todo .done {
+  color: #fff;
+  font-weight: 600;
+}
+.ringly-auth .todo .done i {
+  background: #fff;
+  color: var(--violet);
+  box-shadow: none;
+}
+.ringly-auth .todo .done svg {
+  opacity: 1;
+}
+.ringly-auth .num {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.ringly-auth .num strong {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.ringly-auth .num .btn {
+  width: auto;
+  margin: 0;
+  min-height: 44px;
+}
+.ringly-auth .row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ringly-auth .row .btn {
+  flex: 1 1 100%;
+  margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+  .ringly-auth {
+    grid-template-columns: 1fr;
+  }
+  .ringly-auth .panel {
+    display: none;
+  }
+  .ringly-auth .wrap {
+    padding: 28px 0;
+  }
+}
+@media (max-width: 480px) {
+  .ringly-auth .two {
+    grid-template-columns: 1fr;
+  }
+}

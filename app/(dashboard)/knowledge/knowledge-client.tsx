@@ -1,0 +1,572 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { BUSINESS_TYPES } from "@/app/(auth)/signup/plans";
+import {
+  askFromDraftKnowledge,
+  type ChatMessage,
+  type FaqDraft,
+  type ServiceDraft,
+} from "@/lib/actions/knowledge-assistant";
+
+const HINTS_BY_TYPE: Record<string, string[]> = {
+  plumbing: [
+    "How much is a call-out?",
+    "What's your cancellation policy?",
+    "Do you charge for quotes?",
+  ],
+  electrical: [
+    "What do you charge for a safety inspection?",
+    "Are you licensed and insured?",
+    "What's your refund policy?",
+  ],
+  hvac: [
+    "How much is a service call?",
+    "Do you offer maintenance plans?",
+    "What's your cancellation policy?",
+  ],
+  roofing: [
+    "Do you give free quotes?",
+    "What's your refund policy?",
+    "Do you work with insurance claims?",
+  ],
+  locksmith: [
+    "What do you charge for a car lockout?",
+    "How fast can someone come out?",
+    "Do you take new customers after hours?",
+  ],
+  pest_control: [
+    "How much is a one-off treatment?",
+    "What's included in a quote?",
+    "What's your cancellation policy?",
+  ],
+  other: [
+    "What do your prices range from?",
+    "What's your cancellation policy?",
+    "Where do I park?",
+  ],
+};
+
+function priceLine(s: ServiceDraft): string {
+  const from = s.from.trim();
+  const to = s.to.trim();
+  if (!from && !to) return "Priced on request";
+  if (from === "0" && !to) return "Free";
+  if (from && to && from !== to) return `$${from} to $${to}`;
+  return `$${from || to}`;
+}
+
+function emptyService(): ServiceDraft {
+  return { name: "", from: "", to: "" };
+}
+
+function emptyFaq(): FaqDraft {
+  return { question: "", answer: "" };
+}
+
+export function KnowledgeClient({
+  businessName,
+  businessType: initialType,
+}: {
+  businessName: string;
+  businessType: string;
+}) {
+  const [businessType, setBusinessType] = useState(initialType);
+  const [whatYouDo, setWhatYouDo] = useState("");
+  const [address, setAddress] = useState("");
+  const [suburb, setSuburb] = useState("");
+  const [howToFind, setHowToFind] = useState("");
+  const [areas, setAreas] = useState("");
+  const [services, setServices] = useState<ServiceDraft[]>([emptyService()]);
+  const [booking, setBooking] = useState("");
+  const [payment, setPayment] = useState("");
+  const [newCustomers, setNewCustomers] = useState("");
+  const [refunds, setRefunds] = useState("");
+  const [faqs, setFaqs] = useState<FaqDraft[]>([emptyFaq()]);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [question, setQuestion] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const hints = HINTS_BY_TYPE[businessType] ?? HINTS_BY_TYPE.other;
+
+  const realServices = services.filter((s) => s.name.trim());
+  const realFaqs = faqs.filter((f) => f.question.trim());
+  const filledPolicies = [
+    ["Booking, cancelling and moving", booking],
+    ["Payment and deposits", payment],
+    ["New customers", newCustomers],
+    ["Refunds and guarantees", refunds],
+  ].filter(([, v]) => v.trim());
+
+  const percentDone = useMemo(() => {
+    const checks = [
+      whatYouDo.trim().length > 0,
+      address.trim().length > 0 || suburb.trim().length > 0,
+      realServices.length > 0,
+      filledPolicies.length > 0,
+      realFaqs.length > 0,
+    ];
+    const done = checks.filter(Boolean).length;
+    return Math.round((done / checks.length) * 100);
+  }, [
+    whatYouDo,
+    address,
+    suburb,
+    realServices.length,
+    filledPolicies.length,
+    realFaqs.length,
+  ]);
+
+  const priceRange = useMemo(() => {
+    if (!realServices.length) return null;
+    const nums: number[] = [];
+    let anyFree = false;
+    for (const s of realServices) {
+      const from = parseFloat(s.from);
+      const to = parseFloat(s.to);
+      if (!isNaN(from)) {
+        if (from === 0) anyFree = true;
+        else nums.push(from);
+      }
+      if (!isNaN(to)) nums.push(to);
+    }
+    if (!nums.length) return anyFree ? "free" : "priced on request";
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    const low = anyFree ? "free" : `$${min}`;
+    return min === max ? `$${min}` : `${low} to $${max}`;
+  }, [realServices]);
+
+  function ask(q: string) {
+    if (!q.trim() || isPending) return;
+    setError(null);
+    setQuestion("");
+    const next: ChatMessage[] = [...messages, { role: "user", content: q }];
+    setMessages(next);
+
+    startTransition(async () => {
+      const result = await askFromDraftKnowledge(
+        {
+          businessType,
+          whatYouDo,
+          address,
+          suburb,
+          howToFind,
+          areas,
+          services,
+          policies: { booking, payment, newCustomers, refunds },
+          faqs,
+        },
+        messages,
+        q,
+      );
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setMessages((m) => [...m, { role: "assistant", content: result.reply }]);
+    });
+  }
+
+  return (
+    <div className="frame">
+      <div className="top">
+        <div>
+          <h1>Business knowledge</h1>
+          <p className="sub">
+            Tell Ringly about your business in plain words. It uses this, and
+            only this, to answer callers.
+          </p>
+        </div>
+        <div className="row" style={{ gap: 12, alignItems: "center" }}>
+          <span className="sub">Preview only — not saved yet</span>
+          <button className="btn" type="button" disabled>
+            Save changes
+          </button>
+        </div>
+      </div>
+
+      <div className="g2 wide">
+        <div className="stack">
+          <section className="card">
+            <h2>About your business</h2>
+            <label className="field">
+              <span>Type of business</span>
+              <select
+                value={businessType}
+                onChange={(e) => setBusinessType(e.target.value)}
+              >
+                {BUSINESS_TYPES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>What you do</span>
+              <p className="sub" style={{ marginTop: -4, marginBottom: 6 }}>
+                One or two sentences, the way you&apos;d describe it to a new
+                customer.
+              </p>
+              <textarea
+                rows={2}
+                value={whatYouDo}
+                onChange={(e) => setWhatYouDo(e.target.value)}
+                placeholder="A family-run plumbing business covering repairs, installs and emergency call-outs."
+              />
+            </label>
+          </section>
+
+          <section className="card">
+            <h2>Location</h2>
+            <label className="field">
+              <span>Address</span>
+              <p className="sub" style={{ marginTop: -4, marginBottom: 6 }}>
+                If you have a shopfront or office. Leave this blank if you
+                don&apos;t want to share a full address.
+              </p>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="12 Mill Lane, Richmond"
+              />
+            </label>
+            <label className="field">
+              <span>Suburb or area</span>
+              <p className="sub" style={{ marginTop: -4, marginBottom: 6 }}>
+                If you&apos;d rather not give a full address, just the general
+                area is fine.
+              </p>
+              <input
+                value={suburb}
+                onChange={(e) => setSuburb(e.target.value)}
+                placeholder="Richmond"
+              />
+            </label>
+            <label className="field">
+              <span>How to find you</span>
+              <p className="sub" style={{ marginTop: -4, marginBottom: 6 }}>
+                Parking, entrances, access and landmarks.
+              </p>
+              <textarea
+                rows={2}
+                value={howToFind}
+                onChange={(e) => setHowToFind(e.target.value)}
+                placeholder="There's parking out front. Ring the bell at the side gate."
+              />
+            </label>
+            <label className="field">
+              <span>Areas you travel to</span>
+              <p className="sub" style={{ marginTop: -4, marginBottom: 6 }}>
+                Only if you go to customers, like a plumber or mobile groomer.
+              </p>
+              <input
+                value={areas}
+                onChange={(e) => setAreas(e.target.value)}
+                placeholder="Richmond, Hawthorn and Kew"
+              />
+            </label>
+          </section>
+
+          <section className="card">
+            <h2>Services and prices</h2>
+            <p className="sub">
+              Give a range when the price depends on the job. Use 0 for free.
+              Leave both prices empty if you quote after seeing the job.
+            </p>
+            <div className="svcrows">
+              <div className="svchead">
+                <span>Service</span>
+                <span>From ($)</span>
+                <span>To ($)</span>
+                <span />
+              </div>
+              {services.map((s, i) => (
+                <div className="svcrow" key={i}>
+                  <input
+                    value={s.name}
+                    onChange={(e) =>
+                      setServices((ss) =>
+                        ss.map((row, j) =>
+                          j === i ? { ...row, name: e.target.value } : row,
+                        ),
+                      )
+                    }
+                    placeholder="Service name"
+                    aria-label="Service name"
+                  />
+                  <input
+                    type="number"
+                    value={s.from}
+                    onChange={(e) =>
+                      setServices((ss) =>
+                        ss.map((row, j) =>
+                          j === i ? { ...row, from: e.target.value } : row,
+                        ),
+                      )
+                    }
+                    placeholder="From"
+                    aria-label="Price from"
+                  />
+                  <input
+                    type="number"
+                    value={s.to}
+                    onChange={(e) =>
+                      setServices((ss) =>
+                        ss.map((row, j) =>
+                          j === i ? { ...row, to: e.target.value } : row,
+                        ),
+                      )
+                    }
+                    placeholder="To"
+                    aria-label="Price to"
+                  />
+                  <button
+                    type="button"
+                    className="btn soft icon"
+                    aria-label={`Remove ${s.name || "service"}`}
+                    onClick={() =>
+                      setServices((ss) => ss.filter((_, j) => j !== i))
+                    }
+                  >
+                    ×
+                  </button>
+                  {s.name.trim() && <p className="said">{priceLine(s)}</p>}
+                </div>
+              ))}
+            </div>
+            <button
+              className="btn soft"
+              type="button"
+              style={{ marginTop: 14 }}
+              onClick={() => setServices((ss) => [...ss, emptyService()])}
+            >
+              Add a service
+            </button>
+          </section>
+
+          <section className="card">
+            <h2>Policies</h2>
+            <label className="field">
+              <span>Booking, cancelling and moving</span>
+              <textarea
+                rows={2}
+                value={booking}
+                onChange={(e) => setBooking(e.target.value)}
+                placeholder="We ask for at least 24 hours' notice to cancel or move a booking."
+              />
+            </label>
+            <label className="field">
+              <span>Payment and deposits</span>
+              <textarea
+                rows={2}
+                value={payment}
+                onChange={(e) => setPayment(e.target.value)}
+                placeholder="Card or bank transfer on completion. Large jobs need a deposit."
+              />
+            </label>
+            <label className="field">
+              <span>New customers</span>
+              <textarea
+                rows={2}
+                value={newCustomers}
+                onChange={(e) => setNewCustomers(e.target.value)}
+                placeholder="Yes, we're taking on new customers across our service area."
+              />
+            </label>
+            <label className="field">
+              <span>Refunds and guarantees</span>
+              <textarea
+                rows={2}
+                value={refunds}
+                onChange={(e) => setRefunds(e.target.value)}
+                placeholder="We guarantee our workmanship for 12 months."
+              />
+            </label>
+          </section>
+
+          <section className="card">
+            <h2>Common questions</h2>
+            <div className="svcrows">
+              {faqs.map((f, i) => (
+                <div className="faqrow" key={i}>
+                  <div>
+                    <input
+                      value={f.question}
+                      onChange={(e) =>
+                        setFaqs((fs) =>
+                          fs.map((row, j) =>
+                            j === i
+                              ? { ...row, question: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      placeholder="A question customers often ask"
+                      aria-label="Question"
+                    />
+                    <textarea
+                      rows={2}
+                      value={f.answer}
+                      onChange={(e) =>
+                        setFaqs((fs) =>
+                          fs.map((row, j) =>
+                            j === i ? { ...row, answer: e.target.value } : row,
+                          ),
+                        )
+                      }
+                      placeholder="How you'd answer it"
+                      aria-label="Answer"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="btn soft icon"
+                    aria-label="Remove question"
+                    onClick={() => setFaqs((fs) => fs.filter((_, j) => j !== i))}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              className="btn soft"
+              type="button"
+              style={{ marginTop: 14 }}
+              onClick={() => setFaqs((fs) => [...fs, emptyFaq()])}
+            >
+              Add a question
+            </button>
+          </section>
+
+          <p className="sub">
+            Setup here is a preview — saving these facts for real is coming
+            soon.
+          </p>
+        </div>
+
+        <div className="stack">
+          <section className="card kbside">
+            <div className="split">
+              <h2>What Ringly understands</h2>
+              <b>{percentDone}%</b>
+            </div>
+            <div className="meter" style={{ marginBottom: 14 }}>
+              <i style={{ width: `${percentDone}%` }} />
+            </div>
+            <dl className="facts">
+              <dt>The business</dt>
+              <dd>
+                {businessName} is a{" "}
+                {(BUSINESS_TYPES.find(([v]) => v === businessType)?.[1] ??
+                  "business"
+                ).toLowerCase()}
+                .{whatYouDo ? ` ${whatYouDo}` : ""}
+              </dd>
+              <dt>Where</dt>
+              <dd>{address || suburb || "Not set yet."}</dd>
+              <dt>Services and prices</dt>
+              <dd>
+                {realServices.length
+                  ? `${realServices.length} service${
+                      realServices.length === 1 ? "" : "s"
+                    }${priceRange ? `, from ${priceRange}` : ""}`
+                  : "Nothing added yet."}
+              </dd>
+              <dt>Policies</dt>
+              <dd>
+                {filledPolicies.length
+                  ? filledPolicies.map(([label]) => label).join(", ")
+                  : "Nothing added yet."}
+              </dd>
+              <dt>Common questions</dt>
+              <dd>
+                {realFaqs.length
+                  ? `${realFaqs.length} answered`
+                  : "None added yet."}
+              </dd>
+            </dl>
+          </section>
+
+          <section className="card test">
+            <div className="split">
+              <h2>Ask Ringly</h2>
+              <button
+                type="button"
+                className="link"
+                onClick={() => setMessages([])}
+              >
+                Start over
+              </button>
+            </div>
+            <p className="sub" style={{ marginBottom: 14 }}>
+              Answers from what&apos;s on this page, saved or not.
+            </p>
+            <div className="chat" aria-live="polite">
+              <div className="msg out">
+                Hi, this is {businessName}. How can I help?
+              </div>
+              {messages.map((m, i) => (
+                <div
+                  key={i}
+                  className={`msg ${m.role === "assistant" ? "out" : ""}`}
+                >
+                  {m.content}
+                </div>
+              ))}
+              {isPending && <div className="msg out">Thinking…</div>}
+            </div>
+            <form
+              className="add"
+              onSubmit={(e) => {
+                e.preventDefault();
+                ask(question);
+              }}
+            >
+              <input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Ask what a caller might ask"
+                aria-label="Ask a question"
+                disabled={isPending}
+              />
+              <button className="btn" type="submit" disabled={isPending}>
+                Ask
+              </button>
+            </form>
+            <div className="hints" style={{ marginTop: 10, marginBottom: 0 }}>
+              {hints.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => ask(h)}
+                  disabled={isPending}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+            {error && (
+              <p className="err" role="alert" style={{ marginTop: 8 }}>
+                {error}
+              </p>
+            )}
+          </section>
+
+          <section className="card">
+            <h2>Keep it safe</h2>
+            <p className="sub">
+              Card numbers, passwords, bank details and ID numbers can&apos;t
+              be saved here. Don&apos;t add customer details either — that&apos;s
+              coming to Customers once Ringly can store them.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

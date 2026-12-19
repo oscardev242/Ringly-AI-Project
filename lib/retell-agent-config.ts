@@ -1,0 +1,75 @@
+// Structured agent-builder config, stored as retell_agents.config (jsonb).
+// Supersedes the old {prompt, voiceName, hasTransferTool} shape for agents
+// created/edited through the builder — auto-provisioned agents (
+// provisionRetellAgent in lib/actions/phone.ts) still use the older shape and
+// buildAgentPrompt from lib/retell-prompt.ts; both can coexist since `config`
+// is untyped jsonb and each agent's own `config.kind` says which shape it is.
+
+export type AgentBuilderConfig = {
+  kind: "builder";
+  agentName: string;
+  businessType: string;
+  personality: string;
+  voiceId: string;
+  voiceName: string;
+  voiceSpeed: number;
+  language: string;
+  welcomeMessage: string;
+  systemPrompt: string;
+  knowledgeFaqs: string;
+  bookingBehavior: string;
+  leadCaptureBehavior: string;
+  transferBehavior: string;
+  transferNumber: string | null;
+  emergencyHandling: string;
+  callEndingBehavior: string;
+};
+
+export const DEFAULT_BUILDER_CONFIG: Omit<AgentBuilderConfig, "kind" | "agentName" | "voiceId" | "voiceName"> = {
+  businessType: "other",
+  personality: "Warm, professional and efficient — like an experienced human receptionist.",
+  voiceSpeed: 1,
+  language: "en-US",
+  welcomeMessage: "Thanks for calling, how can I help you today?",
+  systemPrompt:
+    "Find out why the caller is calling and take down the key details (name, callback number, what they need). Keep responses concise and conversational — this is a phone call, not a chat.",
+  knowledgeFaqs: "",
+  bookingBehavior:
+    "If they want to book an appointment, confirm a day/time within business hours and let them know the business will confirm it. Never claim an appointment is booked unless a connected booking system actually confirmed it.",
+  leadCaptureBehavior: "Collect name, callback number and what they need before the call ends.",
+  transferBehavior:
+    "If the caller insists on speaking to a real person, use the transfer tool if one is configured; otherwise take a message.",
+  transferNumber: null,
+  emergencyHandling:
+    "If the call sounds like an emergency (safety risk, active leak, no power/heat), flag it as urgent and say someone will call back immediately — do not try to resolve it yourself.",
+  callEndingBehavior: "Briefly summarise what the caller needs and confirm the next step before ending the call.",
+};
+
+// Assembles the real Retell LLM general_prompt from the structured builder
+// fields — this is the one place that turns "personality: warm and
+// professional" etc. into the text Retell actually reasons from. Keep this
+// in sync with any new builder field.
+export function buildPromptFromConfig(config: AgentBuilderConfig): string {
+  return `You are ${config.agentName}, the AI receptionist for a ${config.businessType} business.
+
+Personality: ${config.personality}
+
+Your job:
+${config.systemPrompt}
+
+Booking appointments:
+${config.bookingBehavior}
+
+Capturing leads:
+${config.leadCaptureBehavior}
+
+Call transfers:
+${config.transferBehavior}
+
+Emergency handling:
+${config.emergencyHandling}
+
+Ending the call:
+${config.callEndingBehavior}
+${config.knowledgeFaqs ? `\nBusiness knowledge and FAQs:\n${config.knowledgeFaqs}` : "\nNo business knowledge or FAQs have been added yet — never invent prices, hours or policies you don't have."}`;
+}

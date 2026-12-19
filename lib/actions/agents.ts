@@ -1,0 +1,377 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentMembership } from "@/lib/current-business";
+import {
+  createRetellLlm,
+  updateRetellLlm,
+  createAgent,
+  updateAgent,
+  deleteAgent,
+  deleteRetellLlm,
+  getAgent,
+  listAgentsV2,
+  publishAgentVersion,
+  createAgentVersion,
+  transferCallTool,
+} from "@/lib/retell";
+import { buildPromptFromConfig, DEFAULT_BUILDER_CONFIG, type AgentBuilderConfig } from "@/lib/retell-agent-config";
+
+type ActionState = { error: string } | undefined;
+
+export type BusinessAgentRow = {
+  id: string;
+  retellAgentId: string | null;
+  name: string | null;
+  voiceId: string | null;
+  status: string;
+  lastError: string | null;
+  latestVersion: number;
+  publishedVersion: number | null;
+  isPublished: boolean;
+  assignedAt: string | null;
+  config: Partial<AgentBuilderConfig> | Record<string, unknown> | null;
+};
+
+export async function listBusinessAgents(): Promise<BusinessAgentRow[] | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("retell_agents")
+    .select(
+      "id, retell_agent_id, name, voice_id, status, last_error, latest_version, published_version, is_published, assigned_at, config",
+    )
+    .eq("business_id", membership.businessId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("[listBusinessAgents] query failed:", error);
+    return { error: "Couldn't load your agents." };
+  }
+
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    retellAgentId: r.retell_agent_id,
+    name: r.name,
+    voiceId: r.voice_id,
+    status: r.status,
+    lastError: r.last_error,
+    latestVersion: r.latest_version,
+    publishedVersion: r.published_version,
+    isPublished: r.is_published,
+    assignedAt: r.assigned_at,
+    config: r.config as BusinessAgentRow["config"],
+  }));
+}
+
+// Agents that exist in the Retell account but aren't tracked by ANY business
+// here yet (e.g. created directly in the Retell dashboard) — lets a business
+// claim an existing agent instead of only ever creating new ones, per "an
+// existing agent must be selectable without creating a duplicate."
+export async function listImportableAgents(): Promise<
+  { agentId: string; name: string | null; voiceName: string | null }[] | { error: string }
+> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const [allRetellAgents, { data: trackedRows }] = await Promise.all([
+    listAgentsV2({ channel: "voice" }).catch((err) => {
+      console.error("[listImportableAgents] listAgentsV2 failed:", err);
+      return null;
+    }),
+    supabase.from("retell_agents").select("retell_agent_id"),
+  ]);
+  if (!allRetellAgents) return { error: "Couldn't reach Retell." };
+
+  const trackedIds = new Set((trackedRows ?? []).map((r) => r.retell_agent_id).filter(Boolean));
+  return allRetellAgents
+    .filter((a) => !trackedIds.has(a.agent_id))
+    .map((a) => ({ agentId: a.agent_id, name: a.agent_name ?? null, voiceName: a.voice_name ?? null }));
+}
+
+function assembleConfig(partial: Partial<AgentBuilderConfig>, base?: Partial<AgentBuilderConfig>): AgentBuilderConfig {
+  return {
+    kind: "builder",
+    agentName: "New agent",
+    voiceId: "",
+    voiceName: "",
+    ...DEFAULT_BUILDER_CONFIG,
+    ...base,
+    ...partial,
+  };
+}
+
+export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can create an agent." };
+  }
+  if (!partial.voiceId) return { error: "Choose a voice first." };
+
+  const config = assembleConfig(partial);
+  const prompt = buildPromptFromConfig(config);
+  const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
+
+  const supabase = await createClient();
+  let agentId: string;
+  let llmId: string;
+  try {
+    const llm = await createRetellLlm({
+      generalPrompt: prompt,
+      beginMessage: config.welcomeMessage,
+      generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+    });
+    const agent = await createAgent({
+      agentName: config.agentName,
+      llmId: llm.llm_id,
+      voiceId: config.voiceId,
+      voiceSpeed: config.voiceSpeed,
+      language: config.language,
+      webhookUrl,
+    });
+    agentId = agent.agent_id;
+    llmId = llm.llm_id;
+  } catch (err) {
+    console.error("[createBuilderAgent] Retell API call failed:", err);
+    return { error: "Couldn't create the agent with Retell. Try again." };
+  }
+
+  const { error } = await supabase.from("retell_agents").insert({
+    business_id: membership.businessId,
+    retell_agent_id: agentId,
+    retell_llm_id: llmId,
+    voice_id: config.voiceId,
+    name: config.agentName,
+    status: "active",
+    latest_version: 0,
+    is_published: false,
+    config,
+  });
+  if (error) {
+    console.error("[createBuilderAgent] insert failed:", error);
+    return { error: "Created the agent in Retell, but saving it here failed. Check Retell directly." };
+  }
+
+  revalidatePath("/ai-receptionist");
+  return undefined;
+}
+
+async function loadOwnedAgentRow(businessId: string, agentRowId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("retell_agents")
+    .select("id, retell_agent_id, retell_llm_id, is_published, latest_version, name, voice_id, config")
+    .eq("id", agentRowId)
+    .eq("business_id", businessId)
+    .maybeSingle();
+  return { supabase, row: data };
+}
+
+export async function updateBuilderAgent(
+  agentRowId: string,
+  partial: Partial<AgentBuilderConfig>,
+): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can edit an agent." };
+  }
+
+  const { supabase, row } = await loadOwnedAgentRow(membership.businessId, agentRowId);
+  if (!row || !row.retell_agent_id || !row.retell_llm_id) return { error: "Agent not found." };
+
+  const config = assembleConfig(partial, (row.config ?? {}) as Partial<AgentBuilderConfig>);
+  const prompt = buildPromptFromConfig(config);
+
+  try {
+    let latestVersion = row.latest_version;
+    if (row.is_published) {
+      // Can't edit a published version directly (Retell: 422 "Cannot update
+      // published agent other than version title") — draft a new one first.
+      await createAgentVersion(row.retell_agent_id, row.latest_version);
+      latestVersion = row.latest_version + 1;
+    }
+
+    await updateRetellLlm(row.retell_llm_id, {
+      generalPrompt: prompt,
+      beginMessage: config.welcomeMessage,
+      generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+    });
+    await updateAgent(row.retell_agent_id, {
+      agentName: config.agentName,
+      voiceId: config.voiceId,
+      voiceSpeed: config.voiceSpeed,
+      language: config.language,
+    });
+
+    const { error } = await supabase
+      .from("retell_agents")
+      .update({
+        name: config.agentName,
+        voice_id: config.voiceId,
+        latest_version: latestVersion,
+        is_published: false,
+        config,
+      })
+      .eq("id", row.id);
+    if (error) {
+      console.error("[updateBuilderAgent] db update failed:", error);
+      return { error: "Updated the agent in Retell, but saving it here failed." };
+    }
+  } catch (err) {
+    console.error("[updateBuilderAgent] Retell API call failed:", err);
+    return { error: "Couldn't update the agent with Retell. Try again." };
+  }
+
+  revalidatePath("/ai-receptionist");
+  return undefined;
+}
+
+export async function publishBuilderAgent(agentRowId: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can publish an agent." };
+  }
+
+  const { supabase, row } = await loadOwnedAgentRow(membership.businessId, agentRowId);
+  if (!row || !row.retell_agent_id) return { error: "Agent not found." };
+  if (row.is_published) return { error: "This agent is already published." };
+
+  try {
+    await publishAgentVersion(row.retell_agent_id, row.latest_version);
+  } catch (err) {
+    console.error("[publishBuilderAgent] publish failed:", err);
+    return { error: "Couldn't publish this agent with Retell. Try again." };
+  }
+
+  const { error } = await supabase
+    .from("retell_agents")
+    .update({ is_published: true, published_version: row.latest_version })
+    .eq("id", row.id);
+  if (error) {
+    console.error("[publishBuilderAgent] db update failed:", error);
+    return { error: "Published in Retell, but saving that here failed." };
+  }
+
+  revalidatePath("/ai-receptionist");
+  return undefined;
+}
+
+export async function duplicateBuilderAgent(agentRowId: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can duplicate an agent." };
+  }
+
+  const { row } = await loadOwnedAgentRow(membership.businessId, agentRowId);
+  if (!row) return { error: "Agent not found." };
+
+  // Only a builder-shaped config carries structured fields to copy; an
+  // auto-provisioned or imported agent's config doesn't, so the duplicate
+  // falls back to builder defaults with just the name/voice carried over —
+  // still a real, independent agent, just not a field-for-field clone.
+  const existingConfig = (row.config ?? {}) as Partial<AgentBuilderConfig>;
+  const sourceConfig = existingConfig.kind === "builder" ? existingConfig : {};
+
+  return createBuilderAgent({
+    ...sourceConfig,
+    agentName: `${row.name ?? "Agent"} (copy)`,
+    voiceId: row.voice_id ?? sourceConfig.voiceId ?? "",
+  });
+}
+
+export async function deleteBuilderAgent(agentRowId: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can delete an agent." };
+  }
+
+  const { supabase, row } = await loadOwnedAgentRow(membership.businessId, agentRowId);
+  if (!row) return { error: "Agent not found." };
+
+  const { count } = await supabase
+    .from("phone_connections")
+    .select("id", { count: "exact", head: true })
+    .eq("retell_agent_id", row.id);
+  if (count && count > 0) {
+    return { error: "Unassign this agent from its phone number before deleting it." };
+  }
+
+  try {
+    if (row.retell_agent_id) await deleteAgent(row.retell_agent_id);
+    if (row.retell_llm_id) await deleteRetellLlm(row.retell_llm_id);
+  } catch (err) {
+    console.error("[deleteBuilderAgent] Retell delete failed:", err);
+    // Same reasoning as disconnectRetellAgent: don't trap the user with a
+    // row they can't remove just because the remote delete failed.
+  }
+
+  const { error } = await supabase.from("retell_agents").delete().eq("id", row.id);
+  if (error) {
+    console.error("[deleteBuilderAgent] db delete failed:", error);
+    return { error: "Couldn't remove this agent. Try again." };
+  }
+
+  revalidatePath("/ai-receptionist");
+  return undefined;
+}
+
+export async function importExistingAgent(retellAgentId: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can import an agent." };
+  }
+
+  // Cross-tenant existence check — RLS scopes every ordinary query to this
+  // business's own rows, so it can't by itself see whether another business
+  // already tracks this retell_agent_id. Reading (never writing) across
+  // tenants for exactly this check is why createAdminClient exists; a
+  // database-level unique index on retell_agent_id is the belt-and-suspenders
+  // version of this same guard (see supabase/migrations/0006_*.sql).
+  const admin = createAdminClient();
+  const { data: alreadyTracked } = await admin
+    .from("retell_agents")
+    .select("id")
+    .eq("retell_agent_id", retellAgentId)
+    .maybeSingle();
+  if (alreadyTracked) return { error: "This agent is already connected to a business in Ringly." };
+
+  let agent: Record<string, unknown>;
+  try {
+    agent = await getAgent(retellAgentId);
+  } catch (err) {
+    console.error("[importExistingAgent] getAgent failed:", err);
+    return { error: "Couldn't find that agent in Retell." };
+  }
+
+  const responseEngine = agent.response_engine as { type?: string; llm_id?: string } | undefined;
+  if (!responseEngine || responseEngine.type !== "retell-llm" || !responseEngine.llm_id) {
+    return { error: "This agent doesn't use a Retell LLM response engine, which Ringly requires." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("retell_agents").insert({
+    business_id: membership.businessId,
+    retell_agent_id: retellAgentId,
+    retell_llm_id: responseEngine.llm_id,
+    voice_id: (agent.voice_id as string) ?? null,
+    name: (agent.agent_name as string) ?? null,
+    status: "active",
+    latest_version: (agent.version as number) ?? 0,
+    is_published: Boolean(agent.is_published),
+    published_version: agent.is_published ? ((agent.version as number) ?? 0) : null,
+    assigned_at: new Date().toISOString(),
+    config: { kind: "imported" },
+  });
+  if (error) {
+    console.error("[importExistingAgent] insert failed:", error);
+    return { error: "Couldn't import this agent. Try again." };
+  }
+
+  revalidatePath("/ai-receptionist");
+  return undefined;
+}

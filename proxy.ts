@@ -1,0 +1,65 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+const PUBLIC_PATHS = ["/login", "/signup", "/", "/auth/callback"];
+
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value),
+          );
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options),
+          );
+        },
+      },
+    },
+  );
+
+  // getUser() revalidates against Supabase's Auth server over the network
+  // on every request, which right after signIn() can take longer than this
+  // redirect decision should ever wait on. getSession() only reads the
+  // local session cookie already on the request, with no network call, so
+  // it can't lag behind a cookie that was just set. This is only the
+  // middleware's fast gate — it isn't the final authority: DashboardLayout
+  // still calls the fully network-verified getUser() (via
+  // getCurrentMembership()) before rendering any protected page.
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  const isPublic = PUBLIC_PATHS.some(
+    (path) => request.nextUrl.pathname === path,
+  );
+
+  if (!session && !isPublic) {
+    console.error("[proxy] redirecting to /login, no session for:", request.nextUrl.pathname);
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
+  return response;
+}
+
+export const config = {
+  // api/webhooks is excluded outright, not added to PUBLIC_PATHS above —
+  // Twilio and Retell call these server-to-server with no Supabase session
+  // at all (they authenticate via their own request signatures instead), so
+  // routing them through the session gate would redirect every real webhook
+  // call to /login and silently break the entire phone integration.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|api/webhooks|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
+};
