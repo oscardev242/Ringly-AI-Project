@@ -160,6 +160,9 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
           {status.agentStatus === "active" ? (
             <>
               <span className="chip ok">Active</span>
+              <button className="btn soft" type="button" onClick={handleProvisionAgent} disabled={isPending}>
+                Re-provision
+              </button>
               <button className="btn soft" type="button" onClick={handleDisconnectAgent} disabled={isPending}>
                 Disconnect
               </button>

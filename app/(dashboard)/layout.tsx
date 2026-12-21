@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/current-business";
 import { signOut } from "@/lib/actions/auth";
+import { MobileNav } from "./mobile-nav";
 import "./app.css";
 
 // Every dashboard page depends on the signed-in user's session (cookies),
@@ -122,31 +123,33 @@ export default async function DashboardLayout({
 
   return (
     <div className="ringly-app">
-      <aside className="side">
-        <Link href="/overview" aria-label="Ringly home">
-          <RinglyLogo />
-        </Link>
-        <nav className="navlinks" aria-label="Main">
-          {NAV.map(([href, label, icon]) => (
-            <Link key={href} href={href}>
-              {icon}
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="me">
-          <span className="avatar">{initials}</span>
-          <div>
-            <b>{membership.firstName}</b>
-            <span>{membership.businessName}</span>
+      <MobileNav>
+        <aside className="side">
+          <Link href="/overview" aria-label="Ringly home">
+            <RinglyLogo />
+          </Link>
+          <nav className="navlinks" aria-label="Main">
+            {NAV.map(([href, label, icon]) => (
+              <Link key={href} href={href}>
+                {icon}
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="me">
+            <span className="avatar">{initials}</span>
+            <div>
+              <b>{membership.firstName}</b>
+              <span>{membership.businessName}</span>
+            </div>
+            <form action={signOut} style={{ flexBasis: "100%" }}>
+              <button type="submit" className="out">
+                Sign out
+              </button>
+            </form>
           </div>
-          <form action={signOut} style={{ flexBasis: "100%" }}>
-            <button type="submit" className="out">
-              Sign out
-            </button>
-          </form>
-        </div>
-      </aside>
+        </aside>
+      </MobileNav>
       <main>{children}</main>
     </div>
   );

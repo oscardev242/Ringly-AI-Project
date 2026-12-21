@@ -611,6 +611,15 @@
     grid-template-columns: 1fr 1fr 44px;
   }
 }
+@media (max-width: 480px) {
+  .ringly-app .svcrow {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ringly-app .svcrow .btn.icon {
+    justify-self: start;
+  }
+}
 
 /* prompt bar (overview) */
 .ringly-app .ask {
@@ -1086,17 +1095,75 @@
     grid-template-columns: 260px 1fr;
   }
 }
+/* mobile nav (hamburger + off-canvas drawer) */
+.ringly-app .navtoggle {
+  display: none;
+}
+.ringly-app .navbackdrop {
+  display: none;
+}
 @media (max-width: 1000px) {
   .ringly-app {
     display: block;
   }
   .ringly-app main {
-    padding: 26px 18px 56px;
+    padding: 84px 18px 56px;
   }
   .ringly-app .g2,
   .ringly-app .g3,
   .ringly-app .wide {
     grid-template-columns: 1fr;
+  }
+
+  .ringly-app .navtoggle {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: #fff;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    color: var(--violet);
+    z-index: 60;
+    cursor: pointer;
+  }
+  .ringly-app .navtoggle svg {
+    width: 22px;
+    height: 22px;
+  }
+  .ringly-app .navbackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 6, 56, 0.45);
+    z-index: 40;
+  }
+  .ringly-app .side-wrap {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 82vw);
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+  .ringly-app .side-wrap.open {
+    transform: translateX(0);
+  }
+  .ringly-app .side {
+    height: 100%;
+    width: 100%;
+    box-shadow: 0 0 40px rgba(11, 6, 56, 0.2);
+  }
+}
+@media (min-width: 1001px) {
+  .ringly-app .side-wrap {
+    display: contents;
   }
 }
 @media (max-width: 680px) {

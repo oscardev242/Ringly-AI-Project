@@ -110,6 +110,7 @@ export function NotificationsClient({
         </section>
         <section className="card">
           <h2>How you hear about it</h2>
+          <div className="scroll">
           <table className="matrix">
             <thead>
               <tr>
@@ -139,6 +140,7 @@ export function NotificationsClient({
               ))}
             </tbody>
           </table>
+          </div>
           {saveError && (
             <p className="err" role="alert" style={{ marginTop: 14 }}>
               {saveError}
