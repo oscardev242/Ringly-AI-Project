@@ -74,13 +74,15 @@ export async function deletePendingSignup(userId: string) {
   }
 }
 
-// Provisions a brand-new business for userId once Stripe confirms payment.
-// Runs with the service-role client — a webhook has no user session, so this
-// calls the explicit-owner RPC variant rather than create_business_with_owner.
+// Provisions a brand-new business for userId once Stripe confirms payment
+// (paid plans), or immediately at signup with no stripeIds at all (Free —
+// there's no payment to wait for). Runs with the service-role client — a
+// webhook has no user session, so this calls the explicit-owner RPC variant
+// rather than create_business_with_owner.
 export async function provisionBusinessForUser(
   userId: string,
   pending: PendingSignup,
-  stripeIds: { customerId: string; subscriptionId: string },
+  stripeIds?: { customerId: string; subscriptionId: string },
 ): Promise<{ error: string } | { businessId: string }> {
   const admin = createAdminClient();
 
@@ -107,8 +109,8 @@ export async function provisionBusinessForUser(
       opens_at_in: pending.opensAt,
       closes_at_in: pending.closesAt,
       plan_id_in: pending.planId,
-      stripe_customer_id_in: stripeIds.customerId,
-      stripe_subscription_id_in: stripeIds.subscriptionId,
+      stripe_customer_id_in: stripeIds?.customerId ?? null,
+      stripe_subscription_id_in: stripeIds?.subscriptionId ?? null,
     },
   );
 

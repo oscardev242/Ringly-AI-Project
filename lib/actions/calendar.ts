@@ -12,6 +12,7 @@ import {
   listCalendars,
   listEvents,
 } from "@/lib/apiroc";
+import { hasReachedCalendarLimit } from "@/lib/plan-limits";
 
 export type ActionState = { error: string } | undefined;
 
@@ -106,6 +107,12 @@ export async function connectAppleCalendar(
     return { error: "Only the business owner can connect a calendar." };
   }
 
+  const supabase = await createClient();
+  const calendarLimit = await hasReachedCalendarLimit(supabase, membership.businessId);
+  if (calendarLimit.limited) {
+    return { error: "Your plan's calendar connection limit has been reached. Upgrade your plan to connect another." };
+  }
+
   let account;
   try {
     account = await connectBasicAuth("apple", { email, password });
@@ -117,7 +124,6 @@ export async function connectAppleCalendar(
     };
   }
 
-  const supabase = await createClient();
   const { error } = await supabase.from("calendar_connections").upsert(
     {
       business_id: membership.businessId,

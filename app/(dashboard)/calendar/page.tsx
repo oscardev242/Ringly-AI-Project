@@ -12,6 +12,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   apiroc_unreachable: "Couldn't reach the calendar provider. Try again.",
   save_failed: "Connected, but saving the connection failed. Try again.",
   not_owner: "Only the business owner can connect a calendar.",
+  plan_limit: "Your plan's calendar connection limit has been reached. Upgrade your plan to connect another.",
 };
 
 export default async function CalendarPage({

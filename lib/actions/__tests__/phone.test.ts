@@ -45,6 +45,8 @@ function makeSupabaseMock(results: MockResult[]) {
     builder.delete = vi.fn(chain);
     builder.select = vi.fn(chain);
     builder.eq = vi.fn(chain);
+    builder.in = vi.fn(chain);
+    builder.neq = vi.fn(chain);
     builder.single = vi.fn(() => Promise.resolve(result));
     builder.maybeSingle = vi.fn(() => Promise.resolve(result));
     builder.then = (resolve: (v: MockResult) => void, reject?: (e: unknown) => void) =>
@@ -134,7 +136,11 @@ describe("claimNumber", () => {
 
   it("refuses a duplicate purchase when the DB lock row already exists (unique violation)", async () => {
     const mocks = await setup();
-    const supabase = makeSupabaseMock([{ data: null, error: { code: "23505", message: "duplicate key" } }]);
+    const supabase = makeSupabaseMock([
+      { data: { plan_id: "growth" }, error: null }, // plan-limit: business plan_id lookup
+      { data: null, error: null }, // plan-limit: phone_connections count
+      { data: null, error: { code: "23505", message: "duplicate key" } },
+    ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
     mocks.getUsLocalNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
@@ -149,6 +155,8 @@ describe("claimNumber", () => {
   it("purchases successfully: calls Twilio with the real webhook URLs and records the number", async () => {
     const mocks = await setup();
     const supabase = makeSupabaseMock([
+      { data: { plan_id: "growth" }, error: null }, // plan-limit: business plan_id lookup
+      { data: null, error: null }, // plan-limit: phone_connections count
       { data: { id: "lock-1" }, error: null }, // insert lock row
       { data: null, error: null }, // update to connected
     ]);
@@ -176,6 +184,8 @@ describe("claimNumber", () => {
   it("rolls back the lock row and reports an error if the Twilio purchase itself fails", async () => {
     const mocks = await setup();
     const supabase = makeSupabaseMock([
+      { data: { plan_id: "growth" }, error: null }, // plan-limit: business plan_id lookup
+      { data: null, error: null }, // plan-limit: phone_connections count
       { data: { id: "lock-1" }, error: null }, // insert lock row
       { data: null, error: null }, // delete rollback
     ]);
@@ -188,13 +198,15 @@ describe("claimNumber", () => {
     const res = await claimNumber(VALID_NUMBER, VALID_PRICE);
 
     expect(res?.error).toMatch(/twilio couldn't complete the purchase/i);
-    expect(supabase.from).toHaveBeenCalledTimes(2);
-    expect(supabase.from.mock.results[1].value.delete).toHaveBeenCalled();
+    expect(supabase.from).toHaveBeenCalledTimes(4);
+    expect(supabase.from.mock.results[3].value.delete).toHaveBeenCalled();
   });
 
   it("surfaces the Twilio SID for manual recovery if saving a successful purchase fails", async () => {
     const mocks = await setup();
     const supabase = makeSupabaseMock([
+      { data: { plan_id: "growth" }, error: null }, // plan-limit: business plan_id lookup
+      { data: null, error: null }, // plan-limit: phone_connections count
       { data: { id: "lock-1" }, error: null }, // insert lock row
       { data: null, error: { message: "db down" } }, // update fails
     ]);

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type Stripe from "stripe";
 import { stripe, getPriceId, planIdForPrice } from "@/lib/stripe";
-import { TRIAL_DAYS, PLANS, isPaidPlanId, type PaidPlanId, type PlanId } from "@/lib/plans";
+import { PLANS, isPaidPlanId, type PaidPlanId, type PlanId } from "@/lib/plans";
 import { getPendingSignup } from "@/lib/pending-signup";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -42,7 +42,6 @@ export async function createCheckoutSessionForUser(
       cancel_url: `${appUrl()}/signup/canceled?plan=${planId}`,
       metadata: { plan_id: planId, user_id: userId },
       subscription_data: {
-        trial_period_days: TRIAL_DAYS,
         metadata: { plan_id: planId, user_id: userId },
       },
     });
@@ -123,21 +122,28 @@ function periodBoundsOf(sub: Stripe.Subscription): { start: number | null; end: 
 export type BillingOverview = {
   isOwner: boolean;
   businessName: string;
-  planId: PaidPlanId;
+  planId: PlanId;
+  isFree: boolean;
   subscriptionStatus: string;
   cancelAtPeriodEnd: boolean;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
-  trialEnd: string | null;
   hasPaymentMethod: boolean;
   usageMinutes: number;
+  callsUsed: number;
   availablePlans: typeof PLANS;
 };
+
+function monthStartIso(): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+}
 
 // Everything the Plan & Billing page needs, scoped to the signed-in user's
 // own business (via getCurrentMembership — never a client-supplied id) and
 // read live from Stripe + Supabase. No mock data: subscription state comes
-// straight from Stripe, usage straight from the real `calls` table.
+// straight from Stripe (paid plans) or the business row (Free), usage
+// straight from the real `calls` table.
 export async function getBillingOverview(): Promise<BillingOverview | { error: string }> {
   const membership = await getCurrentMembership();
   if (!membership) return { error: "Not signed in." };
@@ -154,8 +160,34 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
     return { error: "Couldn't load billing details." };
   }
 
+  // Free is a real standalone tier with no Stripe subscription at all —
+  // read usage straight from Supabase instead of erroring out.
   if (!business.stripe_subscription_id) {
-    return { error: "No subscription found for this business." };
+    const periodStart = monthStartIso();
+    const { data: calls, error: callsError } = await admin
+      .from("calls")
+      .select("duration_seconds")
+      .eq("business_id", membership.businessId)
+      .gte("created_at", periodStart);
+    if (callsError) {
+      console.error("[getBillingOverview] calls query failed:", callsError);
+    }
+    const totalSeconds = (calls ?? []).reduce((sum, c) => sum + (c.duration_seconds ?? 0), 0);
+
+    return {
+      isOwner: membership.role === "owner",
+      businessName: membership.businessName,
+      planId: "free",
+      isFree: true,
+      subscriptionStatus: "active",
+      cancelAtPeriodEnd: false,
+      currentPeriodStart: periodStart,
+      currentPeriodEnd: null,
+      hasPaymentMethod: false,
+      usageMinutes: Math.round(totalSeconds / 60),
+      callsUsed: (calls ?? []).length,
+      availablePlans: PLANS.filter((p) => isPaidPlanId(p.id)),
+    };
   }
 
   let sub: Stripe.Subscription;
@@ -173,7 +205,7 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
   // in the Stripe Dashboard hasn't been synced back by the webhook yet.
   const priceId = sub.items.data[0]?.price.id;
   const livePlanId = priceId ? planIdForPrice(priceId) : null;
-  const planId: PaidPlanId = livePlanId ?? (isPaidPlanId(business.plan_id as PlanId) ? (business.plan_id as PaidPlanId) : "solo");
+  const planId: PaidPlanId = livePlanId ?? (isPaidPlanId(business.plan_id as PlanId) ? (business.plan_id as PaidPlanId) : "growth");
 
   const { start, end } = periodBoundsOf(sub);
   const currentPeriodStart = start ? new Date(start * 1000).toISOString() : null;
@@ -182,8 +214,7 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
   // Usage: real call-minutes in the current billing period, from the real
   // calls table — "messages" in the plan copy means call-minutes, texts or
   // emails, but call-minutes are the only one of those metered today.
-  const periodStart =
-    currentPeriodStart ?? new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const periodStart = currentPeriodStart ?? monthStartIso();
   const { data: calls, error: callsError } = await admin
     .from("calls")
     .select("duration_seconds")
@@ -199,13 +230,14 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
     isOwner: membership.role === "owner",
     businessName: membership.businessName,
     planId,
+    isFree: false,
     subscriptionStatus: sub.status,
     cancelAtPeriodEnd: sub.cancel_at_period_end,
     currentPeriodStart,
     currentPeriodEnd,
-    trialEnd: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
     hasPaymentMethod: Boolean(sub.default_payment_method),
     usageMinutes,
+    callsUsed: (calls ?? []).length,
     availablePlans: PLANS.filter((p) => isPaidPlanId(p.id)),
   };
 }
@@ -311,6 +343,57 @@ export async function resumeSubscription(): Promise<{ error: string } | { succes
 
   revalidatePath("/billing");
   return { success: true };
+}
+
+// Upgrades an existing Free-tier business to a paid plan. Unlike
+// createCheckoutSessionForUser (used at signup, before any business
+// exists), this is scoped to the signed-in owner's *existing* business —
+// the checkout session carries business_id in its metadata so the webhook
+// can tell this apart from a brand-new plan-first signup and update the
+// existing business row instead of provisioning a new one.
+export async function createUpgradeCheckoutSession(
+  planId: PaidPlanId,
+): Promise<{ url: string } | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+  if (membership.role !== "owner") {
+    return { error: "Only the business owner can change the plan." };
+  }
+
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  const email = userData.user?.email;
+  if (!email) return { error: "Please sign in again to upgrade." };
+
+  let priceId: string;
+  try {
+    priceId = getPriceId(planId);
+  } catch (e) {
+    console.error("[createUpgradeCheckoutSession]", e);
+    return { error: (e as Error).message };
+  }
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer_email: email,
+      line_items: [{ price: priceId, quantity: 1 }],
+      success_url: `${appUrl()}/billing?upgraded=true`,
+      cancel_url: `${appUrl()}/billing?upgrade_canceled=true`,
+      metadata: { plan_id: planId, business_id: membership.businessId },
+      subscription_data: {
+        metadata: { plan_id: planId, business_id: membership.businessId },
+      },
+    });
+
+    if (!session.url) {
+      return { error: "Stripe didn't return a checkout URL. Please try again." };
+    }
+    return { url: session.url };
+  } catch (e) {
+    console.error("[createUpgradeCheckoutSession] Stripe error:", e);
+    return { error: "Couldn't start checkout. Please try again." };
+  }
 }
 
 export async function createBillingPortalSession(): Promise<{ url: string } | { error: string }> {

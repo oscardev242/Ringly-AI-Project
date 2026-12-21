@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import "./marketing.css";
-import { PLANS, TRIAL_DAYS } from "@/lib/plans";
+import { PLANS } from "@/lib/plans";
 
 type Line = { who: "r" | "c"; text: string; start: number; end: number };
 type Action = [number, string, string, string];
@@ -574,7 +574,7 @@ export default function Home() {
           <div className="wrap">
             <div className="head">
               <h2>Pricing</h2>
-              <p>Free for {TRIAL_DAYS} days on every plan.</p>
+              <p>Start free. Upgrade any time — no trial periods, no surprises.</p>
             </div>
             <div className="plans">
               {PLANS.map((p) => (
@@ -584,6 +584,8 @@ export default function Home() {
                   <div className="price">
                     {p.monthlyPrice === null ? (
                       "Custom"
+                    ) : p.monthlyPrice === 0 ? (
+                      "Free"
                     ) : (
                       <>
                         ${p.monthlyPrice}
@@ -597,12 +599,11 @@ export default function Home() {
                     ))}
                   </ul>
                   <Link className={`btn${p.best ? "" : " ghost"}`} href={`/signup?plan=${p.id}`}>
-                    Select plan
+                    {p.id === "custom" ? "Talk to sales" : "Select plan"}
                   </Link>
                 </article>
               ))}
             </div>
-            <p className="fine">Placeholder prices.</p>
           </div>
         </section>
 

@@ -1,13 +1,14 @@
-// Canonical plan/price list — the single source of truth for both the
-// marketing pricing section and the signup flow. Placeholder prices only
-// (real pricing still pending from the business owner); swap the numbers
-// here and nothing else needs to change to pick it up.
+// Canonical plan/price list — the single source of truth for the marketing
+// pricing section, the signup flow, the billing dashboard, and server-side
+// enforcement (see lib/plan-limits.ts). No free-trial on any paid plan —
+// Free is its own permanent, standalone tier, not a trial.
 //
-// Enterprise has no self-serve Stripe price — it's custom pricing arranged
-// by the sales team (see lib/email.ts's sendEnterpriseLeadEmail), so it's
-// excluded from PaidPlanId and never passed to Stripe checkout.
-export type PlanId = "solo" | "pro" | "premier" | "enterprise";
-export type PaidPlanId = "solo" | "pro" | "premier";
+// Custom has no self-serve Stripe price — it's arranged by the sales team
+// (see lib/email.ts's sendCustomPlanLeadEmail), so it's excluded from
+// PaidPlanId and never passed to Stripe checkout. Free also has no Stripe
+// price — it's provisioned directly with no payment step at all.
+export type PlanId = "free" | "growth" | "pro" | "enterprise" | "custom";
+export type PaidPlanId = "growth" | "pro" | "enterprise";
 
 export type Plan = {
   id: PlanId;
@@ -16,66 +17,112 @@ export type Plan = {
   blurb: string;
   features: string[];
   best: boolean;
-  // Included call-minutes per billing period. A "message" in the marketing
-  // copy is one call-minute, text, or email (see features[]); minutes are
-  // the only one of those we actually meter today (see getBillingOverview).
-  // null = custom/no fixed cap (Enterprise only).
+  // Included call-minutes per billing period. null = custom/no fixed cap.
   includedMinutes: number | null;
+  // Hard monthly call cap enforced server-side (see lib/plan-limits.ts).
+  // Only Free has one today — null means no cap is enforced.
+  callsCap: number | null;
+  // Connection caps enforced server-side at connect/purchase time. null
+  // means unlimited (Custom only — everything else has a stated number,
+  // even if effectively open-ended like Enterprise's calendars).
+  calendarLimit: number | null;
+  phoneLimit: number | null;
 };
-
-export const TRIAL_DAYS = 7;
 
 export const PLANS: Plan[] = [
   {
-    id: "solo",
-    name: "Solo",
-    monthlyPrice: 128,
-    blurb: "One calendar and missed-call text-back.",
-    features: ["500 messages a month", "One calendar", "Missed-call text-back"],
+    id: "free",
+    name: "Free",
+    monthlyPrice: 0,
+    blurb: "Try Ringly with a real receptionist, no card required.",
+    features: [
+      "20 calls cap",
+      "1 calendar connection",
+      "1 phone connection",
+      "Default work flows",
+    ],
     best: false,
-    includedMinutes: 500,
+    includedMinutes: null,
+    callsCap: 20,
+    calendarLimit: 1,
+    phoneLimit: 1,
+  },
+  {
+    id: "growth",
+    name: "Growth",
+    monthlyPrice: 249,
+    blurb: "24/7 AI answering for a single number and calendar.",
+    features: [
+      "300 minutes",
+      "24/7 AI answering",
+      "Default receptionist abilities (2)",
+      "2 calendar connections",
+      "Default voice agents",
+      "1 number connection",
+    ],
+    best: false,
+    includedMinutes: 300,
+    callsCap: null,
+    calendarLimit: 2,
+    phoneLimit: 1,
   },
   {
     id: "pro",
     name: "Pro",
-    monthlyPrice: 258,
-    blurb: "The whole team, emergencies put through, review requests.",
+    monthlyPrice: 429,
+    blurb: "Custom voice agents and priority support for growing teams.",
     features: [
-      "2,000 messages a month",
-      "Calendars for the whole team",
-      "Emergency calls put through",
-      "Email and text inbox",
-      "Reminders and review requests",
+      "750 minutes ~ 10 daily missed calls",
+      "Pro receptionist abilities",
+      "Custom voice agents",
+      "Priority customer support",
+      "10 calendar connections",
+      "All receptionist features and personalities",
     ],
     best: true,
-    includedMinutes: 2000,
-  },
-  {
-    id: "premier",
-    name: "Premier",
-    monthlyPrice: 581,
-    blurb: "Several locations, set up with you.",
-    features: [
-      "6,000 messages a month",
-      "A number for each location",
-      "Priority support",
-      "We set it up with you",
-    ],
-    best: false,
-    includedMinutes: 6000,
+    includedMinutes: 750,
+    callsCap: null,
+    calendarLimit: 10,
+    phoneLimit: 1,
   },
   {
     id: "enterprise",
     name: "Enterprise",
-    monthlyPrice: null,
-    blurb: "Custom volume and terms for larger, multi-location operations.",
+    monthlyPrice: 799,
+    blurb: "Multi-location coverage with custom analytics and priority support.",
     features: [
-      "Custom message volume",
-      "Dedicated onboarding",
-      "Custom contract and billing",
+      "1,300 minutes",
+      "Unlimited calendar connections",
+      "5 business number connections",
+      "Priority support",
+      "Pro receptionist abilities",
+      "Custom-built metrics and analytics",
+      "All receptionist features and personalities + custom",
+    ],
+    best: false,
+    includedMinutes: 1300,
+    callsCap: null,
+    calendarLimit: null,
+    phoneLimit: 5,
+  },
+  {
+    id: "custom",
+    name: "Custom",
+    monthlyPrice: null,
+    blurb: "Custom volume, terms and a dedicated business portal — arranged with our team.",
+    features: [
+      "Custom minutes",
+      "Custom calendar connections",
+      "Custom number connections",
+      "Custom-built metrics and analytics",
+      "All receptionist features and abilities",
+      "Custom-designed business portal",
     ],
     best: false,
     includedMinutes: null,
+    callsCap: null,
+    calendarLimit: null,
+    phoneLimit: null,
   },
 ];
 
@@ -84,7 +131,11 @@ export function isPlanId(value: string): value is PlanId {
 }
 
 export function isPaidPlanId(id: PlanId): id is PaidPlanId {
-  return id !== "enterprise";
+  return id === "growth" || id === "pro" || id === "enterprise";
+}
+
+export function isFreePlanId(id: PlanId): id is "free" {
+  return id === "free";
 }
 
 export function getPlan(id: PlanId): Plan {

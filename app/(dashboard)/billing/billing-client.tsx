@@ -7,6 +7,7 @@ import {
   cancelSubscription,
   resumeSubscription,
   createBillingPortalSession,
+  createUpgradeCheckoutSession,
   deleteBusinessAccount,
   type BillingOverview,
 } from "@/lib/actions/billing";
@@ -26,7 +27,6 @@ function formatMoney(amount: number): string {
 }
 
 const STATUS_DISPLAY: Record<string, { label: string; tone: "ok" | "bad" | "off" }> = {
-  trialing: { label: "Free trial", tone: "ok" },
   active: { label: "Active", tone: "ok" },
   past_due: { label: "Payment past due", tone: "bad" },
   unpaid: { label: "Unpaid", tone: "bad" },
@@ -40,12 +40,13 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
   const {
     isOwner,
     planId,
+    isFree,
     subscriptionStatus,
     cancelAtPeriodEnd,
     currentPeriodEnd,
-    trialEnd,
     hasPaymentMethod,
     usageMinutes,
+    callsUsed,
     availablePlans,
   } = overview;
 
@@ -55,6 +56,9 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
   const includedMinutes = plan?.includedMinutes ?? null;
   const usagePct = includedMinutes ? Math.min(100, Math.round((usageMinutes / includedMinutes) * 100)) : 0;
   const remainingMinutes = includedMinutes !== null ? Math.max(0, includedMinutes - usageMinutes) : null;
+  const callsCap = plan?.callsCap ?? null;
+  const callsPct = callsCap ? Math.min(100, Math.round((callsUsed / callsCap) * 100)) : 0;
+  const remainingCalls = callsCap !== null ? Math.max(0, callsCap - callsUsed) : null;
 
   const [portalPending, setPortalPending] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
@@ -76,6 +80,8 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
   const [changePending, setChangePending] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
   const changeDialogRef = useRef<HTMLDialogElement>(null);
+  const [upgradePending, setUpgradePending] = useState<PaidPlanId | null>(null);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = changeDialogRef.current;
@@ -99,6 +105,21 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
     }
     setTargetPlanId(null);
     window.location.reload();
+  }
+
+  // Free has no existing subscription to prorate against, so picking a
+  // plan goes straight to Stripe Checkout instead of the change-plan
+  // confirmation dialog used for paid-to-paid switches.
+  async function startUpgrade(newPlanId: PaidPlanId) {
+    setUpgradeError(null);
+    setUpgradePending(newPlanId);
+    const result = await createUpgradeCheckoutSession(newPlanId);
+    setUpgradePending(null);
+    if ("error" in result) {
+      setUpgradeError(result.error);
+      return;
+    }
+    window.location.href = result.url;
   }
 
   const targetPlan = availablePlans.find((p) => p.id === targetPlanId);
@@ -182,11 +203,12 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
             <div className="split">
               <div>
                 <h2>
-                  {plan?.name ?? planId} plan{plan?.monthlyPrice != null ? ` · ${formatMoney(plan.monthlyPrice)}/mo` : ""}
+                  {plan?.name ?? planId} plan
+                  {plan?.monthlyPrice != null ? ` · ${plan.monthlyPrice === 0 ? "Free" : `${formatMoney(plan.monthlyPrice)}/mo`}` : ""}
                 </h2>
                 <p className="sub" style={{ marginTop: 6 }}>
-                  {subscriptionStatus === "trialing" && trialEnd
-                    ? `Your free trial ends ${formatDate(trialEnd)}.`
+                  {isFree
+                    ? "No card on file — upgrade any time."
                     : cancelAtPeriodEnd
                       ? `Your subscription ends ${formatDate(currentPeriodEnd)}.`
                       : currentPeriodEnd
@@ -200,7 +222,26 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
 
           <section className="card">
             <h2>Usage this period</h2>
-            {includedMinutes !== null ? (
+            {callsCap !== null ? (
+              <>
+                <div className="split" style={{ marginTop: 14 }}>
+                  <span className="sub">
+                    <span className="num">{callsUsed.toLocaleString()}</span> of{" "}
+                    <span className="num">{callsCap.toLocaleString()}</span> calls used
+                  </span>
+                  <span className="sub num">{remainingCalls?.toLocaleString()} left</span>
+                </div>
+                <div className="meter" style={{ marginTop: 10 }}>
+                  <i style={{ width: `${callsPct}%` }} />
+                </div>
+                {remainingCalls === 0 && (
+                  <p className="err" role="alert" style={{ marginTop: 10 }}>
+                    You&apos;ve used all 20 calls included on the Free plan this month. New calls won&apos;t be
+                    answered until next month, or until you upgrade.
+                  </p>
+                )}
+              </>
+            ) : includedMinutes !== null ? (
               <>
                 <div className="split" style={{ marginTop: 14 }}>
                   <span className="sub">
@@ -222,7 +263,7 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
           </section>
 
           <section className="card">
-            <h2>Change plan</h2>
+            <h2>{isFree ? "Upgrade" : "Change plan"}</h2>
             <div className="g3" style={{ marginTop: 14 }}>
               {availablePlans.map((p) => {
                 const isCurrent = p.id === planId;
@@ -238,16 +279,29 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
                     <button
                       className={`btn ${isCurrent ? "soft" : ""}`}
                       type="button"
-                      disabled={isCurrent || !isOwner}
-                      onClick={() => setTargetPlanId(p.id as PaidPlanId)}
+                      disabled={isCurrent || !isOwner || upgradePending === p.id}
+                      onClick={() =>
+                        isFree ? startUpgrade(p.id as PaidPlanId) : setTargetPlanId(p.id as PaidPlanId)
+                      }
                       style={{ marginTop: 14, width: "100%" }}
                     >
-                      {isCurrent ? "Current plan" : `Switch to ${p.name}`}
+                      {isCurrent
+                        ? "Current plan"
+                        : upgradePending === p.id
+                          ? "Starting checkout…"
+                          : isFree
+                            ? `Upgrade to ${p.name}`
+                            : `Switch to ${p.name}`}
                     </button>
                   </div>
                 );
               })}
             </div>
+            {upgradeError && (
+              <p className="err" role="alert" style={{ marginTop: 14 }}>
+                {upgradeError}
+              </p>
+            )}
             {!isOwner && (
               <p className="sub" style={{ marginTop: 14 }}>
                 Only the business owner can change the plan.
@@ -260,17 +314,23 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
           <section className="card">
             <h2>Billing</h2>
             <p className="sub" style={{ marginTop: 6 }}>
-              {hasPaymentMethod ? "Payment method on file." : "No payment method on file yet."}
+              {isFree
+                ? "No payment method — the Free plan never charges a card."
+                : hasPaymentMethod
+                  ? "Payment method on file."
+                  : "No payment method on file yet."}
             </p>
-            <button
-              className="btn"
-              type="button"
-              onClick={openPortal}
-              disabled={portalPending || !isOwner}
-              style={{ marginTop: 14, width: "100%" }}
-            >
-              {portalPending ? "Opening…" : "Manage payment methods and invoices"}
-            </button>
+            {!isFree && (
+              <button
+                className="btn"
+                type="button"
+                onClick={openPortal}
+                disabled={portalPending || !isOwner}
+                style={{ marginTop: 14, width: "100%" }}
+              >
+                {portalPending ? "Opening…" : "Manage payment methods and invoices"}
+              </button>
+            )}
             {portalError && (
               <p className="err" role="alert">
                 {portalError}
@@ -285,7 +345,12 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
 
           <section className="card">
             <h2>Subscription</h2>
-            {cancelAtPeriodEnd ? (
+            {isFree ? (
+              <p className="sub" style={{ marginTop: 6 }}>
+                You&apos;re on the Free plan — there&apos;s no subscription to cancel. Upgrade any time from the
+                panel on the left.
+              </p>
+            ) : cancelAtPeriodEnd ? (
               <>
                 <p className="sub" style={{ marginTop: 6 }}>
                   Your subscription is set to end on {formatDate(currentPeriodEnd)}. You&apos;ll keep access until

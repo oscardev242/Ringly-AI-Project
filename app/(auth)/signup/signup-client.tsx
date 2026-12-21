@@ -5,7 +5,7 @@ import Link from "next/link";
 import { signUp } from "@/lib/actions/auth";
 import { RinglyMark } from "../layout";
 import { BUSINESS_TYPES, DAYS, CALL_MODES } from "./plans";
-import { TRIAL_DAYS, type Plan } from "@/lib/plans";
+import type { Plan } from "@/lib/plans";
 
 type FormState = {
   firstName: string;
@@ -312,9 +312,11 @@ export function SignupClient({ plan }: { plan: Plan }) {
 
               <h1 tabIndex={-1}>Your plan</h1>
               <p className="lead">
-                {plan.id === "enterprise"
+                {plan.id === "custom"
                   ? "No card needed. Submit your details and our team will reach out to set up custom pricing."
-                  : `You'll pay by card on the next step. Your first ${TRIAL_DAYS} days are free, and your business goes live as soon as the trial starts.`}
+                  : plan.id === "free"
+                    ? "No card needed — your business goes live as soon as you submit this."
+                    : "You'll pay by card on the next step, and your business goes live as soon as payment is confirmed."}
               </p>
               <div className="choice" style={{ alignItems: "flex-start" }}>
                 <span>
@@ -348,19 +350,22 @@ export function SignupClient({ plan }: { plan: Plan }) {
                   Back
                 </button>
                 <button className="btn">
-                  {plan.id === "enterprise" ? "Submit request" : "Continue to payment"}
+                  {plan.id === "custom"
+                    ? "Submit request"
+                    : plan.id === "free"
+                      ? "Create my account"
+                      : "Continue to payment"}
                 </button>
               </div>
-              <p className="fine" style={{ marginTop: 14 }}>
-                Placeholder price — the real plan and price are still pending.
-              </p>
             </form>
           )}
         </div>
         <p className="fine">
-          {plan.id === "enterprise"
+          {plan.id === "custom"
             ? "Real accounts: this creates a Supabase Auth user and sends your details to our sales team."
-            : `Real accounts: this creates a Supabase Auth user, then a Stripe checkout for the ${plan.name} plan. Your business is created once the trial starts.`}
+            : plan.id === "free"
+              ? "Real accounts: this creates a Supabase Auth user and your business right away — no payment involved."
+              : `Real accounts: this creates a Supabase Auth user, then a Stripe checkout for the ${plan.name} plan. Your business is created once payment is confirmed.`}
         </p>
       </main>
 

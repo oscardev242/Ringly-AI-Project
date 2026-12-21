@@ -28,9 +28,9 @@ export function webhookSecret(): string {
 }
 
 const PRICE_ENV: Record<PaidPlanId, string> = {
-  solo: "STRIPE_PRICE_SOLO",
+  growth: "STRIPE_PRICE_GROWTH",
   pro: "STRIPE_PRICE_PRO",
-  premier: "STRIPE_PRICE_PREMIER",
+  enterprise: "STRIPE_PRICE_ENTERPRISE",
 };
 
 // Looks up the Stripe Price id for a plan from env — never trust a

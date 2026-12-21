@@ -29,6 +29,7 @@ import {
 } from "@/lib/twilio";
 import { buildAgentPrompt, type PromptBusinessRow } from "@/lib/retell-prompt";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
+import { hasReachedPhoneLimit } from "@/lib/plan-limits";
 
 export type ActionState = { error: string } | undefined;
 
@@ -351,6 +352,12 @@ export async function claimNumber(
   }
 
   const supabase = await createClient();
+  const phoneLimit = await hasReachedPhoneLimit(supabase, membership.businessId);
+  if (phoneLimit.limited) {
+    return {
+      error: `Your plan allows ${phoneLimit.limit} phone number connection${phoneLimit.limit === 1 ? "" : "s"}. Upgrade your plan to connect another. No charge has been made.`,
+    };
+  }
 
   // The lock: insert the connecting row before calling Twilio at all, so a
   // concurrent duplicate request for the same number fails on the unique

@@ -1,6 +1,6 @@
 import "server-only";
 
-export type EnterpriseLead = {
+export type CustomPlanLead = {
   firstName: string;
   email: string;
   businessName: string;
@@ -9,12 +9,12 @@ export type EnterpriseLead = {
   website: string | null;
 };
 
-// Enterprise has no Stripe price — it's arranged by sales. This notifies
+// Custom has no Stripe price — it's arranged by sales. This notifies
 // the team directly via Resend's HTTP API instead of going through
 // checkout. Fails loudly (doesn't fake success) if either env var needed
 // to send it is missing.
-export async function sendEnterpriseLeadEmail(
-  lead: EnterpriseLead,
+export async function sendCustomPlanLeadEmail(
+  lead: CustomPlanLead,
 ): Promise<{ error: string } | { sent: true }> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
@@ -26,10 +26,10 @@ export async function sendEnterpriseLeadEmail(
       : !from
         ? "RESEND_FROM_EMAIL"
         : "SALES_NOTIFICATION_EMAIL";
-    console.error(`[sendEnterpriseLeadEmail] Missing ${missing} in .env.local.`);
+    console.error(`[sendCustomPlanLeadEmail] Missing ${missing} in .env.local.`);
     return {
       error:
-        "We couldn't send this to our team automatically. Please email us directly to set up an Enterprise plan.",
+        "We couldn't send this to our team automatically. Please email us directly to set up a Custom plan.",
     };
   }
 
@@ -43,9 +43,9 @@ export async function sendEnterpriseLeadEmail(
       from,
       to,
       reply_to: lead.email,
-      subject: `Enterprise plan interest: ${lead.businessName}`,
+      subject: `Custom plan interest: ${lead.businessName}`,
       text: [
-        `${lead.firstName} (${lead.email}) selected the Enterprise plan at signup.`,
+        `${lead.firstName} (${lead.email}) selected the Custom plan at signup.`,
         "",
         `Business: ${lead.businessName} (${lead.businessType})`,
         lead.phone ? `Phone: ${lead.phone}` : null,
@@ -57,7 +57,7 @@ export async function sendEnterpriseLeadEmail(
   });
 
   if (!res.ok) {
-    console.error("[sendEnterpriseLeadEmail] Resend API error:", res.status, await res.text());
+    console.error("[sendCustomPlanLeadEmail] Resend API error:", res.status, await res.text());
     return {
       error: "Couldn't send your request to our team. Please try again or email us directly.",
     };

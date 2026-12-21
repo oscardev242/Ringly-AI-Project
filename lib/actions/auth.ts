@@ -9,7 +9,8 @@ import {
 } from "@/lib/pending-signup";
 import { createCheckoutSessionForUser } from "@/lib/actions/billing";
 import { isPlanId } from "@/lib/plans";
-import { sendEnterpriseLeadEmail } from "@/lib/email";
+import { sendCustomPlanLeadEmail } from "@/lib/email";
+import { provisionBusinessForUser } from "@/lib/pending-signup";
 
 export type ActionState = { error: string } | undefined;
 
@@ -93,9 +94,11 @@ export async function signUp(
   const supabase = await createClient();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   const emailRedirectTo =
-    planId === "enterprise"
-      ? `${appUrl}/auth/callback?next=/signup/enterprise-received`
-      : `${appUrl}/auth/callback`;
+    planId === "custom"
+      ? `${appUrl}/auth/callback?next=/signup/custom-received`
+      : planId === "free"
+        ? `${appUrl}/auth/callback?next=/overview`
+        : `${appUrl}/auth/callback`;
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email,
     password,
@@ -114,17 +117,17 @@ export async function signUp(
     };
   }
 
-  if (planId === "enterprise") {
-    // No Stripe price for Enterprise — notify sales instead of checking out.
+  if (planId === "custom") {
+    // No Stripe price for Custom — notify sales instead of checking out.
     // Sent now (even if email confirmation is still pending) so the team
     // can follow up right away.
-    const sent = await sendEnterpriseLeadEmail({ firstName, email, businessName, businessType, phone, website });
+    const sent = await sendCustomPlanLeadEmail({ firstName, email, businessName, businessType, phone, website });
     if ("error" in sent) return sent;
 
     if (!signUpData.session) {
       redirect("/signup/check-email");
     }
-    redirect("/signup/enterprise-received");
+    redirect("/signup/custom-received");
   }
 
   const pending: PendingSignup = {
@@ -138,6 +141,21 @@ export async function signUp(
     closesAt,
     planId,
   };
+
+  if (planId === "free") {
+    // No Stripe price, no checkout, no trial — Free is a real standalone
+    // tier, so the business is provisioned immediately rather than waiting
+    // for a payment webhook that will never come. This only needs the
+    // user's id, which exists whether or not email confirmation is still
+    // pending, so it's safe to do before checking signUpData.session below.
+    const result = await provisionBusinessForUser(signUpData.user.id, pending);
+    if ("error" in result) return result;
+
+    if (!signUpData.session) {
+      redirect("/signup/check-email");
+    }
+    redirect("/overview");
+  }
 
   // redirect() throws internally, so it must never sit inside this try —
   // catching that throw here would silently swallow the redirect.

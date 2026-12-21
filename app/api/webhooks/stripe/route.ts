@@ -44,6 +44,7 @@ async function handleEvent(event: Stripe.Event) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
       const userId = session.client_reference_id;
+      const businessId = session.metadata?.business_id ?? null;
       const planIdRaw = session.metadata?.plan_id ?? "";
       const customerId =
         typeof session.customer === "string" ? session.customer : session.customer?.id;
@@ -55,10 +56,31 @@ async function handleEvent(event: Stripe.Event) {
       if (!isPlanId(planIdRaw) || !isPaidPlanId(planIdRaw) || !customerId || !subscriptionId) {
         console.error("[webhooks/stripe] checkout.session.completed missing/invalid fields", {
           userId,
+          businessId,
           planIdRaw,
           customerId,
           subscriptionId,
         });
+        break;
+      }
+
+      if (businessId) {
+        // An existing (Free-tier) business upgrading to a paid plan, not a
+        // new plan-first signup — update the existing row instead of
+        // provisioning a new business.
+        const admin = createAdminClient();
+        const { error: upgradeError } = await admin
+          .from("businesses")
+          .update({
+            plan_id: planIdRaw,
+            stripe_customer_id: customerId,
+            stripe_subscription_id: subscriptionId,
+            subscription_status: "active",
+          })
+          .eq("id", businessId);
+        if (upgradeError) {
+          console.error("[webhooks/stripe] free-to-paid upgrade failed:", upgradeError);
+        }
         break;
       }
 

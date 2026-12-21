@@ -4,6 +4,7 @@ import { isValidTwilioSignature } from "@/lib/twilio";
 import { registerPhoneCall } from "@/lib/retell";
 import { formatNowInTimeZone } from "@/lib/timezone";
 import { findOrCreateCustomer } from "@/lib/customers";
+import { hasReachedMonthlyCallCap } from "@/lib/plan-limits";
 
 function twiml(xml: string) {
   return new NextResponse(`<?xml version="1.0" encoding="UTF-8"?>${xml}`, {
@@ -90,6 +91,15 @@ export async function POST(request: Request) {
       phoneConnection.business_id,
     );
     return sayAndHangup("Sorry, the AI receptionist isn't connected yet. Goodbye.");
+  }
+
+  // Free's 20-calls-a-month cap is enforced here, not just shown on the
+  // billing page — this is the one place a real inbound call actually gets
+  // connected to the AI receptionist.
+  if (await hasReachedMonthlyCallCap(supabase, phoneConnection.business_id)) {
+    return sayAndHangup(
+      "Sorry, this business has reached its call limit for this month on the Free plan. Please try again next month or contact them directly. Goodbye.",
+    );
   }
 
   const { data: business } = await supabase
