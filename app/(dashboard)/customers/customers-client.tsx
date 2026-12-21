@@ -25,12 +25,14 @@ const VALUE_TIER_LABELS: Record<CustomerRow["valueTier"], string> = {
   high: "High value",
   standard: "Standard",
   low: "Lower value",
+  unknown: "Not yet classified",
 };
 
 const VALUE_TIER_CHIP_CLASS: Record<CustomerRow["valueTier"], string> = {
   high: "chip ok",
   standard: "chip",
   low: "chip off",
+  unknown: "chip",
 };
 
 function ValueTierChip({ customer }: { customer: CustomerRow }) {
@@ -145,7 +147,7 @@ export function CustomersClient({
     });
   }
 
-  async function handleValueTierChange(id: string, tier: CustomerRow["valueTier"]) {
+  async function handleValueTierChange(id: string, tier: "high" | "standard" | "low") {
     const result = await setCustomerValueTier(id, tier);
     if (result && "error" in result) {
       setLoadError(result.error);
@@ -320,7 +322,7 @@ export function CustomersClient({
               <select
                 value={detailCustomer.valueTier}
                 onChange={(e) =>
-                  handleValueTierChange(detailCustomer.id, e.target.value as CustomerRow["valueTier"])
+                  handleValueTierChange(detailCustomer.id, e.target.value as "high" | "standard" | "low")
                 }
               >
                 <option value="high">High value</option>

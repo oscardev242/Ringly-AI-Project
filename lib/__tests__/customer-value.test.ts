@@ -27,14 +27,14 @@ describe("classifyCustomerValue", () => {
     expect(tier).toBe("low");
   });
 
-  it("classifies low value when there's no interaction on record at all", async () => {
+  it("classifies unknown when there's no call or job history at all", async () => {
     const { classifyCustomerValue } = await import("@/lib/customer-value");
     const { tier, reason } = classifyCustomerValue(
       { completedJobs: 0, totalCalls: 0, daysSinceLastInteraction: null },
       CONFIG,
     );
-    expect(tier).toBe("low");
-    expect(reason).toMatch(/no booked job yet/);
+    expect(tier).toBe("unknown");
+    expect(reason).toMatch(/no calls or jobs/i);
   });
 
   it("classifies standard for everything in between", async () => {
@@ -44,6 +44,15 @@ describe("classifyCustomerValue", () => {
       CONFIG,
     );
     expect(tier).toBe("standard");
+  });
+
+  it("does not classify unknown once there's at least one call, even if stale", async () => {
+    const { classifyCustomerValue } = await import("@/lib/customer-value");
+    const { tier } = classifyCustomerValue(
+      { completedJobs: 0, totalCalls: 1, daysSinceLastInteraction: 400 },
+      CONFIG,
+    );
+    expect(tier).not.toBe("unknown");
   });
 
   it("does not classify low value for a recent single call (not yet stale)", async () => {

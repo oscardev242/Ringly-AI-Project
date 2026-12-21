@@ -17,7 +17,7 @@ export type CustomerRow = {
   messageCount: number;
   bookingCount: number;
   isReturning: boolean;
-  valueTier: "high" | "standard" | "low";
+  valueTier: "high" | "standard" | "low" | "unknown";
   valueTierReason: string | null;
   valueTierOverride: boolean;
 };

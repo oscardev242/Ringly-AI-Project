@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CustomerValueConfig } from "@/lib/automations";
 
-export type ValueTier = "high" | "standard" | "low";
+export type ValueTier = "high" | "standard" | "low" | "unknown";
 
 export type ValueSignals = {
   completedJobs: number;
@@ -20,6 +20,9 @@ export function classifyCustomerValue(
   signals: ValueSignals,
   config: CustomerValueConfig,
 ): { tier: ValueTier; reason: string } {
+  if (signals.completedJobs === 0 && signals.totalCalls === 0 && signals.daysSinceLastInteraction === null) {
+    return { tier: "unknown", reason: "No calls or jobs on record yet." };
+  }
   if (signals.completedJobs >= config.highMinCompletedJobs) {
     return {
       tier: "high",
