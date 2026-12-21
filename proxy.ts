@@ -61,6 +61,6 @@ export const config = {
   // through the session gate would redirect every real call to /login and
   // silently break the phone integration and the automations cron sweep.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp|wav|mp3|ogg|m4a)$).*)",
   ],
 };
