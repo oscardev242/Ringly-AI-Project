@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { getAvailableVoices, getPhoneStatus } from "@/lib/actions/phone";
 import { listBusinessAgents, listImportableAgents } from "@/lib/actions/agents";
+import { getBusinessPlanId } from "@/lib/plan-limits";
+import { canCreateCustomVoiceAgent, minimumPlanFor } from "@/lib/entitlements";
 import { AiReceptionistClient } from "./ai-receptionist-client";
 import { AgentLibrary } from "./agent-library";
 
@@ -30,6 +32,10 @@ export default async function AiReceptionistPage() {
   const agents = "error" in agentsResult ? [] : agentsResult;
   const importable = "error" in importableResult ? [] : importableResult;
 
+  const planId = membership ? await getBusinessPlanId(supabase, membership.businessId) : "free";
+  const allowCustomAgents = canCreateCustomVoiceAgent(planId);
+  const customAgentMinPlan = minimumPlanFor("customVoiceAgents");
+
   return (
     <div className="frame">
       <div className="top">
@@ -40,7 +46,13 @@ export default async function AiReceptionistPage() {
           </p>
         </div>
       </div>
-      <AgentLibrary initialAgents={agents} initialImportable={importable} voices={voices} />
+      <AgentLibrary
+        initialAgents={agents}
+        initialImportable={importable}
+        voices={voices}
+        allowCustomAgents={allowCustomAgents}
+        customAgentMinPlan={customAgentMinPlan}
+      />
       <AiReceptionistClient
         businessName={businessName}
         greeting={`Hi! This is ${businessName}. How can I help you today?`}

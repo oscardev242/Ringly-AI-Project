@@ -12,6 +12,8 @@ import {
   type AutomationType,
   type AutomationConfigMap,
 } from "@/lib/automations";
+import { minimumPlanForAutomation } from "@/lib/entitlements";
+import type { PlanId } from "@/lib/plans";
 
 export type ActionState = { error: string } | { success: true } | undefined;
 
@@ -31,6 +33,7 @@ export type AutomationCardData = {
   description: string;
   enabled: boolean;
   allowed: boolean;
+  minPlanId: PlanId;
   config: AutomationConfigMap[AutomationType];
   updatedAt: string | null;
   recentRuns: AutomationRunSummary[];
@@ -88,6 +91,7 @@ export async function listAutomationCards(): Promise<AutomationCardData[] | { er
     description: AUTOMATION_META[a.type].description,
     enabled: a.enabled,
     allowed: isAutomationAllowedForPlan(planId, a.type),
+    minPlanId: minimumPlanForAutomation(a.type),
     config: a.config,
     updatedAt: a.updatedAt,
     recentRuns: runsByType.get(a.type) ?? [],

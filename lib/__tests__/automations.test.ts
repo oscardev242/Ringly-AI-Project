@@ -3,17 +3,21 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 describe("isAutomationAllowedForPlan", () => {
-  it("allows none of the 7 automations on Free", async () => {
-    const { isAutomationAllowedForPlan, AUTOMATION_META } = await import("@/lib/automations");
-    for (const type of Object.keys(AUTOMATION_META) as (keyof typeof AUTOMATION_META)[]) {
-      expect(isAutomationAllowedForPlan("free", type)).toBe(false);
-    }
+  it("allows only the two default workflows (SMS follow-up, job reminders) on Free", async () => {
+    const { isAutomationAllowedForPlan, allowedAutomationsForPlan } = await import("@/lib/automations");
+    expect(allowedAutomationsForPlan("free").sort()).toEqual(["job_reminders", "sms_follow_up"]);
+    expect(isAutomationAllowedForPlan("free", "urgent_escalation")).toBe(false);
+    expect(isAutomationAllowedForPlan("free", "sms_follow_up")).toBe(true);
   });
 
-  it("allows only SMS follow-up and repeat customer ID on Growth", async () => {
+  it("allows SMS follow-up, job reminders and urgent escalation on Growth", async () => {
     const { isAutomationAllowedForPlan, allowedAutomationsForPlan } = await import("@/lib/automations");
-    expect(allowedAutomationsForPlan("growth").sort()).toEqual(["repeat_customer_id", "sms_follow_up"]);
-    expect(isAutomationAllowedForPlan("growth", "urgent_escalation")).toBe(false);
+    expect(allowedAutomationsForPlan("growth").sort()).toEqual([
+      "job_reminders",
+      "sms_follow_up",
+      "urgent_escalation",
+    ]);
+    expect(isAutomationAllowedForPlan("growth", "repeat_customer_id")).toBe(false);
     expect(isAutomationAllowedForPlan("growth", "sms_follow_up")).toBe(true);
   });
 

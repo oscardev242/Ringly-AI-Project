@@ -26,6 +26,7 @@ import type {
   UrgentEscalationConfig,
   CustomerValueConfig,
 } from "@/lib/automations";
+import { UpgradePopup } from "@/components/upgrade-popup";
 
 const OUTCOME_LABELS: Record<string, string> = {
   no_action: "No action taken",
@@ -82,12 +83,14 @@ function AutomationCardShell({
   card,
   canManage,
   onToggle,
+  onLockedClick,
   toggling,
   children,
 }: {
   card: AutomationCardData;
   canManage: boolean;
   onToggle: (enabled: boolean) => void;
+  onLockedClick: () => void;
   toggling: boolean;
   children: React.ReactNode;
 }) {
@@ -112,8 +115,17 @@ function AutomationCardShell({
             role="switch"
             aria-label={`Turn ${card.label} on or off`}
             checked={card.enabled}
-            disabled={!canManage || !card.allowed || toggling}
-            onChange={(e) => onToggle(e.target.checked)}
+            disabled={!canManage || toggling}
+            onClick={(e) => {
+              if (!card.allowed) {
+                e.preventDefault();
+                onLockedClick();
+              }
+            }}
+            onChange={(e) => {
+              if (!card.allowed) return;
+              onToggle(e.target.checked);
+            }}
           />
           <button type="button" className="btn soft" onClick={() => setExpanded((v) => !v)}>
             {expanded ? "Hide settings" : "Settings"}
@@ -122,7 +134,9 @@ function AutomationCardShell({
       </div>
       {!card.allowed && (
         <p className="sub" style={{ marginTop: 8 }}>
-          Upgrade your plan from <a href="/billing">Billing</a> to use this automation.
+          <button type="button" className="link" onClick={onLockedClick} style={{ padding: 0 }}>
+            See what plan you need for this
+          </button>
         </p>
       )}
       {expanded && (
@@ -773,6 +787,7 @@ export function AutomationsClient({
   const [entries, setEntries] = useState(initialEntries);
   const [togglingType, setTogglingType] = useState<AutomationType | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [lockedCard, setLockedCard] = useState<AutomationCardData | null>(null);
 
   async function refreshCards() {
     const result = await listAutomationCards();
@@ -818,6 +833,7 @@ export function AutomationsClient({
           canManage={canManage}
           toggling={togglingType === card.type}
           onToggle={(enabled) => handleToggle(card.type, enabled)}
+          onLockedClick={() => setLockedCard(card)}
         >
           {card.type === "sms_follow_up" && (
             <SmsFollowUpFields card={card} canManage={canManage} onSaved={() => refreshCards()} />
@@ -845,6 +861,14 @@ export function AutomationsClient({
           )}
         </AutomationCardShell>
       ))}
+      <UpgradePopup
+        open={lockedCard !== null}
+        featureName={lockedCard?.label ?? ""}
+        reasonText={`${lockedCard?.label ?? "This automation"} isn't included on your current plan.`}
+        minPlanId={lockedCard?.minPlanId ?? "growth"}
+        benefits={[lockedCard?.description ?? ""].filter(Boolean)}
+        onClose={() => setLockedCard(null)}
+      />
     </>
   );
 }

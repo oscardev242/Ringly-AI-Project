@@ -135,14 +135,16 @@ export const AUTOMATION_META: Record<AutomationType, { label: string; descriptio
   },
 };
 
-// Plan gating: Free gets none of these (core receptionist only). Growth
-// gets the two automations that need no new SMS-reply infrastructure and
-// match its "Default receptionist abilities (2)" pricing copy. Pro,
-// Enterprise and Custom get all 7 ("All receptionist features").
-const GROWTH_AUTOMATIONS: AutomationType[] = ["sms_follow_up", "repeat_customer_id"];
+// Plan gating per the subscription-tiers spec: Free gets its two named
+// "default workflows" (SMS follow-up, job reminders). Growth adds urgent
+// job escalation on top of those same two ("Default receptionist
+// abilities" in plans.ts — kept in sync with this list). Pro, Enterprise
+// and Custom get all 7 ("All receptionist abilities/features").
+const FREE_AUTOMATIONS: AutomationType[] = ["sms_follow_up", "job_reminders"];
+const GROWTH_AUTOMATIONS: AutomationType[] = ["sms_follow_up", "job_reminders", "urgent_escalation"];
 
 export function isAutomationAllowedForPlan(planId: PlanId, type: AutomationType): boolean {
-  if (planId === "free") return false;
+  if (planId === "free") return FREE_AUTOMATIONS.includes(type);
   if (planId === "growth") return GROWTH_AUTOMATIONS.includes(type);
   return true; // pro, enterprise, custom
 }

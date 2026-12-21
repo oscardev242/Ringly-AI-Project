@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { releasePhoneNumber } from "@/lib/twilio";
 import { deleteAgent, deleteRetellLlm } from "@/lib/retell";
+import { getEntitlementsForPlan, type PlanEntitlements } from "@/lib/entitlements";
 
 function appUrl(): string {
   return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -131,8 +132,33 @@ export type BillingOverview = {
   hasPaymentMethod: boolean;
   usageMinutes: number;
   callsUsed: number;
+  calendarConnectionsUsed: number;
+  phoneConnectionsUsed: number;
+  entitlements: PlanEntitlements;
   availablePlans: typeof PLANS;
 };
+
+// Real counts, not cached/displayed totals — same convention as
+// lib/plan-limits.ts's own connection checks.
+async function connectionCounts(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: ReturnType<typeof createAdminClient>,
+  businessId: string,
+): Promise<{ calendars: number; phones: number }> {
+  const [{ count: calendars }, { count: phones }] = await Promise.all([
+    admin
+      .from("calendar_connections")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .neq("status", "disconnected"),
+    admin
+      .from("phone_connections")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .in("status", ["connecting", "connected"]),
+  ]);
+  return { calendars: calendars ?? 0, phones: phones ?? 0 };
+}
 
 function monthStartIso(): string {
   const now = new Date();
@@ -173,6 +199,7 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
       console.error("[getBillingOverview] calls query failed:", callsError);
     }
     const totalSeconds = (calls ?? []).reduce((sum, c) => sum + (c.duration_seconds ?? 0), 0);
+    const connections = await connectionCounts(admin, membership.businessId);
 
     return {
       isOwner: membership.role === "owner",
@@ -186,6 +213,9 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
       hasPaymentMethod: false,
       usageMinutes: Math.round(totalSeconds / 60),
       callsUsed: (calls ?? []).length,
+      calendarConnectionsUsed: connections.calendars,
+      phoneConnectionsUsed: connections.phones,
+      entitlements: getEntitlementsForPlan("free"),
       availablePlans: PLANS.filter((p) => isPaidPlanId(p.id)),
     };
   }
@@ -225,6 +255,7 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
   }
   const totalSeconds = (calls ?? []).reduce((sum, c) => sum + (c.duration_seconds ?? 0), 0);
   const usageMinutes = Math.round(totalSeconds / 60);
+  const connections = await connectionCounts(admin, membership.businessId);
 
   return {
     isOwner: membership.role === "owner",
@@ -238,6 +269,9 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
     hasPaymentMethod: Boolean(sub.default_payment_method),
     usageMinutes,
     callsUsed: (calls ?? []).length,
+    calendarConnectionsUsed: connections.calendars,
+    phoneConnectionsUsed: connections.phones,
+    entitlements: getEntitlementsForPlan(planId),
     availablePlans: PLANS.filter((p) => isPaidPlanId(p.id)),
   };
 }

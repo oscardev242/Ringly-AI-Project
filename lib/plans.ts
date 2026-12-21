@@ -55,15 +55,15 @@ export const PLANS: Plan[] = [
     features: [
       "300 minutes",
       "24/7 AI answering",
-      "Default receptionist abilities (2)",
-      "2 calendar connections",
+      "Default receptionist abilities (3)",
+      "3 calendar connections",
       "Default voice agents",
       "1 number connection",
     ],
     best: false,
     includedMinutes: 300,
     callsCap: null,
-    calendarLimit: 2,
+    calendarLimit: 3,
     phoneLimit: 1,
   },
   {

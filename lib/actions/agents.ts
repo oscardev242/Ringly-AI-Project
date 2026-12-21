@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentMembership } from "@/lib/current-business";
+import { getBusinessPlanId } from "@/lib/plan-limits";
+import { canCreateCustomVoiceAgent, minimumPlanFor } from "@/lib/entitlements";
+import { getPlan } from "@/lib/plans";
 import {
   createRetellLlm,
   updateRetellLlm,
@@ -114,11 +117,19 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
   }
   if (!partial.voiceId) return { error: "Choose a voice first." };
 
+  const supabase = await createClient();
+  const planId = await getBusinessPlanId(supabase, membership.businessId);
+  if (!canCreateCustomVoiceAgent(planId)) {
+    const minPlan = minimumPlanFor("customVoiceAgents");
+    return {
+      error: `Custom voice agents are available on ${getPlan(minPlan).name} and above. Upgrade to create your own agent.`,
+    };
+  }
+
   const config = assembleConfig(partial);
   const prompt = buildPromptFromConfig(config);
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
 
-  const supabase = await createClient();
   let agentId: string;
   let llmId: string;
   try {
@@ -268,6 +279,14 @@ export async function duplicateBuilderAgent(agentRowId: string): Promise<ActionS
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {
     return { error: "Only the business owner can duplicate an agent." };
+  }
+  const planCheckClient = await createClient();
+  const planId = await getBusinessPlanId(planCheckClient, membership.businessId);
+  if (!canCreateCustomVoiceAgent(planId)) {
+    const minPlan = minimumPlanFor("customVoiceAgents");
+    return {
+      error: `Custom voice agents are available on ${getPlan(minPlan).name} and above. Upgrade to duplicate an agent.`,
+    };
   }
 
   const { row } = await loadOwnedAgentRow(membership.businessId, agentRowId);

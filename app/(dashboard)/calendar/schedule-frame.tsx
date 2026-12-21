@@ -1,20 +1,23 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { CalendarConnectMenu, type ConnectionSummary } from "./calendar-connect";
+import { CalendarConnectionsSlideshow } from "./calendar-connect";
 import { CalendarGrid } from "./calendar-client";
 import { AddAppointmentDialog } from "./add-appointment-dialog";
+import type { PlanId } from "@/lib/plans";
 
 export function ScheduleFrame({
   title,
-  connection,
+  initialHasConnectedCalendar,
   connectBaseUrl,
+  planId,
 }: {
   title: ReactNode;
-  connection: ConnectionSummary | null;
+  initialHasConnectedCalendar: boolean;
   connectBaseUrl: string;
+  planId: PlanId;
 }) {
-  const isConnected = connection?.status === "connected";
+  const [isConnected, setIsConnected] = useState(initialHasConnectedCalendar);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogDate, setDialogDate] = useState(() => new Date());
   const [dialogHour, setDialogHour] = useState(10);
@@ -31,13 +34,7 @@ export function ScheduleFrame({
       <div className="top">
         <div>{title}</div>
         <div className="row" style={{ gap: 12 }}>
-          {!isConnected && (
-            <span className="chip bad">Calendar not connected</span>
-          )}
-          <CalendarConnectMenu
-            connection={connection}
-            connectBaseUrl={connectBaseUrl}
-          />
+          {!isConnected && <span className="chip bad">Calendar not connected</span>}
           <button
             className="btn soft"
             type="button"
@@ -50,10 +47,18 @@ export function ScheduleFrame({
         </div>
       </div>
 
-      <CalendarGrid
-        refreshKey={refreshKey}
-        onSlotClick={isConnected ? openDialog : undefined}
-      />
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h2 style={{ marginBottom: 10 }}>Connected calendars</h2>
+        <CalendarConnectionsSlideshow
+          connectBaseUrl={connectBaseUrl}
+          planId={planId}
+          onConnectionsChange={(connections) =>
+            setIsConnected(connections.some((c) => c.status === "connected"))
+          }
+        />
+      </section>
+
+      <CalendarGrid refreshKey={refreshKey} onSlotClick={isConnected ? openDialog : undefined} />
 
       <AddAppointmentDialog
         open={dialogOpen}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   changePlan,
   cancelSubscription,
@@ -11,7 +11,7 @@ import {
   deleteBusinessAccount,
   type BillingOverview,
 } from "@/lib/actions/billing";
-import { PLANS, type PaidPlanId } from "@/lib/plans";
+import { PLANS, isPlanId, isPaidPlanId, type PaidPlanId } from "@/lib/plans";
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -123,6 +123,23 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
   }
 
   const targetPlan = availablePlans.find((p) => p.id === targetPlanId);
+
+  // An upgrade popup elsewhere in the dashboard links here as
+  // /billing?target=<planId> — land on this page and the right flow (free
+  // checkout vs. paid-to-paid change) opens automatically, so "Upgrade to
+  // X" is genuinely one click, not a second manual plan pick.
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const target = searchParams.get("target");
+    if (!target || !isPlanId(target) || !isPaidPlanId(target)) return;
+    if (target === planId) return;
+    if (isFree) startUpgrade(target);
+    else setTargetPlanId(target);
+    router.replace("/billing", { scroll: false });
+    // Intentionally runs once on mount against the initial URL's query —
+    // not on every searchParams change, since router.replace above clears it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---- Cancel / resume ----
   const [showCancel, setShowCancel] = useState(false);

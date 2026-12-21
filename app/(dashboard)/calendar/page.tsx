@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
+import { getBusinessPlanId } from "@/lib/plan-limits";
 import { ScheduleFrame } from "./schedule-frame";
-import { type ConnectionSummary } from "./calendar-connect";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
@@ -23,25 +23,20 @@ export default async function CalendarPage({
   const { calendar_connected, calendar_error } = await searchParams;
   const membership = await getCurrentMembership();
 
-  let connection: ConnectionSummary | null = null;
+  let hasConnectedCalendar = false;
+  let planId: Awaited<ReturnType<typeof getBusinessPlanId>> = "free";
   if (membership) {
     const supabase = await createClient();
-    const { data } = await supabase
-      .from("calendar_connections")
-      .select("id, provider, connected_email, status, last_error")
-      .eq("business_id", membership.businessId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (data) {
-      connection = {
-        id: data.id,
-        provider: data.provider,
-        connectedEmail: data.connected_email,
-        status: data.status,
-        lastError: data.last_error,
-      };
-    }
+    const [{ count }, resolvedPlanId] = await Promise.all([
+      supabase
+        .from("calendar_connections")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", membership.businessId)
+        .eq("status", "connected"),
+      getBusinessPlanId(supabase, membership.businessId),
+    ]);
+    hasConnectedCalendar = (count ?? 0) > 0;
+    planId = resolvedPlanId;
   }
 
   return (
@@ -65,8 +60,9 @@ export default async function CalendarPage({
           )}
         </>
       }
-      connection={connection}
+      initialHasConnectedCalendar={hasConnectedCalendar}
       connectBaseUrl="/api/calendar/connect"
+      planId={planId}
     />
   );
 }

@@ -6,6 +6,7 @@ import { getCurrentMembership } from "@/lib/current-business";
 import { confirmBooking, cancelAppointmentCore, rescheduleAppointmentCore } from "@/lib/booking";
 import { connectBasicAuth, deleteEndUserAccount, listCalendars, listEvents } from "@/lib/apiroc";
 import { hasReachedCalendarLimit, getBusinessPlanId } from "@/lib/plan-limits";
+import { getPlan } from "@/lib/plans";
 import { isAutomationAllowedForPlan, getAutomation } from "@/lib/automations";
 import { recomputeCustomerValueTier } from "@/lib/customer-value";
 
@@ -89,6 +90,58 @@ export async function getWeekEvents(
       bookedByRingly: ringlyEventIds.has(e.id),
       appointmentId: ringlyEventIds.get(e.id) ?? null,
     }));
+}
+
+export type CalendarConnectionRow = {
+  id: string;
+  provider: "google" | "microsoft" | "apple" | "caldav";
+  connectedEmail: string | null;
+  status: "connecting" | "connected" | "error" | "disconnected";
+  lastError: string | null;
+  createdAt: string;
+};
+
+export type CalendarConnectionsOverview = {
+  connections: CalendarConnectionRow[];
+  limit: number | null;
+  limitReached: boolean;
+};
+
+export async function listCalendarConnections(): Promise<CalendarConnectionsOverview | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const [{ data, error }, planId] = await Promise.all([
+    supabase
+      .from("calendar_connections")
+      .select("id, provider, connected_email, status, last_error, created_at")
+      .eq("business_id", membership.businessId)
+      .neq("status", "disconnected")
+      .order("created_at", { ascending: false }),
+    getBusinessPlanId(supabase, membership.businessId),
+  ]);
+
+  if (error) {
+    console.error("[listCalendarConnections] query failed:", error);
+    return { error: "Couldn't load calendar connections." };
+  }
+
+  const connections: CalendarConnectionRow[] = (data ?? []).map((row) => ({
+    id: row.id,
+    provider: row.provider,
+    connectedEmail: row.connected_email,
+    status: row.status,
+    lastError: row.last_error,
+    createdAt: row.created_at,
+  }));
+
+  const limit = getPlan(planId).calendarLimit;
+  return {
+    connections,
+    limit,
+    limitReached: limit !== null && connections.length >= limit,
+  };
 }
 
 export async function connectAppleCalendar(

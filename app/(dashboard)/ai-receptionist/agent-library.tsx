@@ -14,6 +14,8 @@ import {
 } from "@/lib/actions/agents";
 import { DEFAULT_BUILDER_CONFIG, type AgentBuilderConfig } from "@/lib/retell-agent-config";
 import type { RetellVoice } from "@/lib/retell";
+import type { PlanId } from "@/lib/plans";
+import { UpgradePopup } from "@/components/upgrade-popup";
 
 type ImportableAgent = { agentId: string; name: string | null; voiceName: string | null };
 
@@ -353,14 +355,19 @@ export function AgentLibrary({
   initialAgents,
   initialImportable,
   voices,
+  allowCustomAgents,
+  customAgentMinPlan,
 }: {
   initialAgents: BusinessAgentRow[];
   initialImportable: ImportableAgent[];
   voices: RetellVoice[];
+  allowCustomAgents: boolean;
+  customAgentMinPlan: PlanId;
 }) {
   const [agents, setAgents] = useState(initialAgents);
   const [importable, setImportable] = useState(initialImportable);
   const [creating, setCreating] = useState(false);
+  const [showUpgrade, setShowUpgrade] = useState(false);
   const [, startTransition] = useTransition();
 
   function refresh() {
@@ -376,7 +383,11 @@ export function AgentLibrary({
       <div className="split">
         <h2>Agent library</h2>
         {!creating && (
-          <button className="btn soft" type="button" onClick={() => setCreating(true)}>
+          <button
+            className="btn soft"
+            type="button"
+            onClick={() => (allowCustomAgents ? setCreating(true) : setShowUpgrade(true))}
+          >
             Create new agent
           </button>
         )}
@@ -419,6 +430,14 @@ export function AgentLibrary({
           </div>
         </>
       )}
+      <UpgradePopup
+        open={showUpgrade}
+        featureName="Custom voice agents"
+        reasonText="Custom voice-agent creation isn't included on your current plan."
+        minPlanId={customAgentMinPlan}
+        benefits={["Build and customise your own AI voice agent", "Full control over personality, prompts and behaviour"]}
+        onClose={() => setShowUpgrade(false)}
+      />
     </section>
   );
 }
