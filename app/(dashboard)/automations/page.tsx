@@ -20,26 +20,13 @@ export default async function AutomationsPage() {
     null;
 
   return (
-    <>
-      <div className="top">
-        <h1>Automations</h1>
-        <p className="sub">
-          Turn on and configure the AI receptionist&apos;s automations — each works independently and runs even
-          when you&apos;re not logged in.
-        </p>
-      </div>
-      {loadError && (
-        <p className="err" role="alert" style={{ marginBottom: 12 }}>
-          {loadError}
-        </p>
-      )}
-      <AutomationsClient
-        initialCards={"error" in cardsResult ? [] : cardsResult}
-        initialAlerts={"error" in alertsResult ? [] : alertsResult}
-        initialEntries={"error" in entriesResult ? [] : entriesResult}
-        canManage={membership?.role === "owner"}
-        canResolveAlerts={membership?.role === "owner" || membership?.role === "staff"}
-      />
-    </>
+    <AutomationsClient
+      initialCards={"error" in cardsResult ? [] : cardsResult}
+      initialAlerts={"error" in alertsResult ? [] : alertsResult}
+      initialEntries={"error" in entriesResult ? [] : entriesResult}
+      canManage={membership?.role === "owner"}
+      canResolveAlerts={membership?.role === "owner" || membership?.role === "staff"}
+      loadError={loadError}
+    />
   );
 }

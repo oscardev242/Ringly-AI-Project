@@ -79,7 +79,103 @@ function RunHistory({ runs }: { runs: AutomationCardData["recentRuns"] }) {
   );
 }
 
-function AutomationCardShell({
+function AutomationToggle({
+  card,
+  canManage,
+  onToggle,
+  onLockedClick,
+  toggling,
+}: {
+  card: AutomationCardData;
+  canManage: boolean;
+  onToggle: (enabled: boolean) => void;
+  onLockedClick: () => void;
+  toggling: boolean;
+}) {
+  return (
+    <input
+      type="checkbox"
+      className="sw"
+      role="switch"
+      aria-label={`Turn ${card.label} on or off`}
+      checked={card.enabled}
+      disabled={!canManage || toggling}
+      onClick={(e) => {
+        if (!card.allowed) {
+          e.preventDefault();
+          onLockedClick();
+        }
+      }}
+      onChange={(e) => {
+        if (!card.allowed) return;
+        onToggle(e.target.checked);
+      }}
+    />
+  );
+}
+
+// One row per automation inside a section's shared card container — title
+// and description on the left, plan status / toggle / settings on the
+// right, matching the redesigned Automations page's "During the call" /
+// "After the call" grouped list layout.
+function AutomationRow({
+  card,
+  canManage,
+  onToggle,
+  onLockedClick,
+  toggling,
+  isLast,
+  children,
+}: {
+  card: AutomationCardData;
+  canManage: boolean;
+  onToggle: (enabled: boolean) => void;
+  onLockedClick: () => void;
+  toggling: boolean;
+  isLast: boolean;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div style={{ padding: "18px 24px", borderBottom: isLast ? "none" : "1px solid var(--line)" }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14 }}>
+        <div style={{ minWidth: 220, flex: 1 }}>
+          <b>{card.label}</b>
+          <p className="sub" style={{ margin: "4px 0 0" }}>
+            {card.description}
+          </p>
+        </div>
+        <div className="row" style={{ gap: 14, flexShrink: 0 }}>
+          {!card.allowed && (
+            <span className="sub" style={{ margin: 0, whiteSpace: "nowrap" }}>
+              Not on your plan
+            </span>
+          )}
+          <AutomationToggle card={card} canManage={canManage} onToggle={onToggle} onLockedClick={onLockedClick} toggling={toggling} />
+          <button
+            type="button"
+            className="btn soft"
+            onClick={() => (card.allowed ? setExpanded((v) => !v) : onLockedClick())}
+          >
+            {expanded && card.allowed ? "Hide settings" : "Settings"}
+          </button>
+        </div>
+      </div>
+      {expanded && card.allowed && (
+        <div style={{ marginTop: 14 }}>
+          {children}
+          <h3 style={{ marginTop: 18, fontSize: 14 }}>Recent activity</h3>
+          <RunHistory runs={card.recentRuns} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The featured hero card — customer value classification is pulled out of
+// the grouped lists and shown first, full-width, with the high/standard/low
+// bar illustration from the redesign.
+function FeaturedCard({
   card,
   canManage,
   onToggle,
@@ -96,54 +192,64 @@ function AutomationCardShell({
 }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <section className="card" style={{ marginBottom: 16, opacity: card.allowed ? 1 : 0.75 }}>
-      <div className="conn">
-        <div>
-          <div className="row" style={{ gap: 8, alignItems: "center" }}>
-            <b>{card.label}</b>
-            {!card.allowed && <span className="chip off">Not on your plan</span>}
-            {card.allowed && card.enabled && <span className="chip ok">Active</span>}
+    <section
+      style={{
+        marginBottom: 24,
+        borderRadius: 20,
+        overflow: "hidden",
+        background: "linear-gradient(90deg, var(--violet-dark) 0%, var(--violet) 55%, var(--bright) 100%)",
+        boxShadow: "var(--shadow)",
+      }}
+    >
+      <div
+        className="row"
+        style={{ alignItems: "stretch", justifyContent: "space-between", flexWrap: "wrap", gap: 0 }}
+      >
+        <div style={{ padding: 28, flex: "1 1 320px", minWidth: 280 }}>
+          <h2 style={{ margin: 0, color: "#fff" }}>{card.label}</h2>
+          <p style={{ margin: "8px 0 0", color: "rgba(255,255,255,0.82)", maxWidth: 420 }}>{card.description}</p>
+          <div className="row" style={{ gap: 14, marginTop: 20 }}>
+            <AutomationToggle card={card} canManage={canManage} onToggle={onToggle} onLockedClick={onLockedClick} toggling={toggling} />
+            <span style={{ color: "#fff", fontWeight: 600 }}>{card.allowed ? (card.enabled ? "On" : "Off") : "Not on your plan"}</span>
+            <button
+              type="button"
+              className="btn soft"
+              onClick={() => (card.allowed ? setExpanded((v) => !v) : onLockedClick())}
+            >
+              {expanded && card.allowed ? "Hide settings" : "Settings"}
+            </button>
           </div>
-          <p className="sub" style={{ margin: "4px 0 0" }}>
-            {card.description}
-          </p>
         </div>
-        <div className="row" style={{ gap: 10 }}>
-          <input
-            type="checkbox"
-            className="sw"
-            role="switch"
-            aria-label={`Turn ${card.label} on or off`}
-            checked={card.enabled}
-            disabled={!canManage || toggling}
-            onClick={(e) => {
-              if (!card.allowed) {
-                e.preventDefault();
-                onLockedClick();
-              }
-            }}
-            onChange={(e) => {
-              if (!card.allowed) return;
-              onToggle(e.target.checked);
-            }}
-          />
-          <button type="button" className="btn soft" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? "Hide settings" : "Settings"}
-          </button>
+        <div
+          className="row"
+          style={{ alignItems: "flex-end", justifyContent: "center", gap: 28, padding: "28px 36px", flex: "1 1 260px" }}
+        >
+          {[
+            { label: "High value", height: 120, opacity: 1 },
+            { label: "Standard", height: 88, opacity: 0.6 },
+            { label: "Lower value", height: 58, opacity: 0.35 },
+          ].map((bar) => (
+            <div key={bar.label} style={{ display: "grid", justifyItems: "center", gap: 10 }}>
+              <div
+                style={{
+                  width: 34,
+                  height: bar.height,
+                  borderRadius: 999,
+                  background: `rgba(255,255,255,${bar.opacity})`,
+                }}
+              />
+              <span style={{ color: "#fff", fontSize: 13.5, fontWeight: 600, whiteSpace: "nowrap" }}>{bar.label}</span>
+            </div>
+          ))}
         </div>
       </div>
-      {!card.allowed && (
-        <p className="sub" style={{ marginTop: 8 }}>
-          <button type="button" className="link" onClick={onLockedClick} style={{ padding: 0 }}>
-            See what plan you need for this
-          </button>
-        </p>
-      )}
-      {expanded && (
-        <div style={{ marginTop: 14 }}>
-          {children}
-          <h3 style={{ marginTop: 18, fontSize: 14 }}>Recent activity</h3>
-          <RunHistory runs={card.recentRuns} />
+      {expanded && card.allowed && (
+        <div style={{ padding: "0 28px 28px", background: "#fff" }}>
+          <div style={{ paddingTop: 20 }}>
+            {children}
+            <h3 style={{ marginTop: 18, fontSize: 14 }}>Recent activity</h3>
+            <RunHistory runs={card.recentRuns} />
+          </div>
         </div>
       )}
     </section>
@@ -769,18 +875,25 @@ function AlertsBanner({
   );
 }
 
+// Spec grouping for the redesigned page: customer value classification is
+// the featured hero card; everything else is grouped by when it acts.
+const DURING_CALL_TYPES: AutomationType[] = ["repeat_customer_id", "custom_knowledge", "urgent_escalation"];
+const AFTER_CALL_TYPES: AutomationType[] = ["sms_follow_up", "job_reminders", "post_service_follow_up"];
+
 export function AutomationsClient({
   initialCards,
   initialAlerts,
   initialEntries,
   canManage,
   canResolveAlerts,
+  loadError,
 }: {
   initialCards: AutomationCardData[];
   initialAlerts: UrgentAlertRow[];
   initialEntries: KnowledgeEntryRow[];
   canManage: boolean;
   canResolveAlerts: boolean;
+  loadError?: string | null;
 }) {
   const [cards, setCards] = useState(initialCards);
   const [alerts, setAlerts] = useState(initialAlerts);
@@ -818,49 +931,127 @@ export function AutomationsClient({
     if (!("error" in refreshed)) setAlerts(refreshed);
   }
 
+  function renderFields(card: AutomationCardData) {
+    switch (card.type) {
+      case "sms_follow_up":
+        return <SmsFollowUpFields card={card} canManage={canManage} onSaved={() => refreshCards()} />;
+      case "job_reminders":
+        return <JobRemindersFields card={card} canManage={canManage} onSaved={() => refreshCards()} />;
+      case "post_service_follow_up":
+        return <PostServiceFields card={card} canManage={canManage} onSaved={() => refreshCards()} />;
+      case "urgent_escalation":
+        return <UrgentEscalationFields card={card} canManage={canManage} onSaved={() => refreshCards()} />;
+      case "customer_value":
+        return <CustomerValueFields card={card} canManage={canManage} onSaved={() => refreshCards()} />;
+      case "custom_knowledge":
+        return <CustomKnowledgeFields entries={entries} canManage={canManage} onChanged={refreshEntries} />;
+      case "repeat_customer_id":
+        return (
+          <p className="sub" style={{ marginTop: 0 }}>
+            No settings needed — Ringly recognizes a returning caller by their phone number automatically. See the
+            &quot;Returning&quot; badge and value tier on the Customer Base page.
+          </p>
+        );
+      default:
+        return null;
+    }
+  }
+
+  const featured = cards.find((c) => c.type === "customer_value");
+  const duringCall = DURING_CALL_TYPES.map((t) => cards.find((c) => c.type === t)).filter(
+    (c): c is AutomationCardData => Boolean(c),
+  );
+  const afterCall = AFTER_CALL_TYPES.map((t) => cards.find((c) => c.type === t)).filter(
+    (c): c is AutomationCardData => Boolean(c),
+  );
+  const noAutomationsOnPlan = cards.length > 0 && cards.every((c) => !c.allowed);
+
   return (
     <>
+      <div className="top">
+        <div>
+          <h1>Automations</h1>
+          <p className="sub">
+            Each automation works independently and runs even when you&apos;re not logged in.
+          </p>
+        </div>
+        {noAutomationsOnPlan && (
+          <div className="row" style={{ gap: 14 }}>
+            <span className="sub" style={{ margin: 0 }}>
+              Automations aren&apos;t on your plan yet.
+            </span>
+            <a className="btn" href="/billing">
+              Upgrade in Billing
+            </a>
+          </div>
+        )}
+      </div>
+      {loadError && (
+        <p className="err" role="alert" style={{ marginBottom: 12 }}>
+          {loadError}
+        </p>
+      )}
       <AlertsBanner alerts={alerts} canResolve={canResolveAlerts} onResolve={handleResolveAlert} />
       {toggleError && (
         <p className="err" role="alert" style={{ marginBottom: 12 }}>
           {toggleError}
         </p>
       )}
-      {cards.map((card) => (
-        <AutomationCardShell
-          key={card.type}
-          card={card}
+
+      {featured && (
+        <FeaturedCard
+          card={featured}
           canManage={canManage}
-          toggling={togglingType === card.type}
-          onToggle={(enabled) => handleToggle(card.type, enabled)}
-          onLockedClick={() => setLockedCard(card)}
+          toggling={togglingType === featured.type}
+          onToggle={(enabled) => handleToggle(featured.type, enabled)}
+          onLockedClick={() => setLockedCard(featured)}
         >
-          {card.type === "sms_follow_up" && (
-            <SmsFollowUpFields card={card} canManage={canManage} onSaved={() => refreshCards()} />
-          )}
-          {card.type === "job_reminders" && (
-            <JobRemindersFields card={card} canManage={canManage} onSaved={() => refreshCards()} />
-          )}
-          {card.type === "post_service_follow_up" && (
-            <PostServiceFields card={card} canManage={canManage} onSaved={() => refreshCards()} />
-          )}
-          {card.type === "urgent_escalation" && (
-            <UrgentEscalationFields card={card} canManage={canManage} onSaved={() => refreshCards()} />
-          )}
-          {card.type === "customer_value" && (
-            <CustomerValueFields card={card} canManage={canManage} onSaved={() => refreshCards()} />
-          )}
-          {card.type === "custom_knowledge" && (
-            <CustomKnowledgeFields entries={entries} canManage={canManage} onChanged={refreshEntries} />
-          )}
-          {card.type === "repeat_customer_id" && (
-            <p className="sub" style={{ marginTop: 0 }}>
-              No settings needed — Ringly recognizes a returning caller by their phone number automatically. See the
-              &quot;Returning&quot; badge and value tier on the Customer Base page.
-            </p>
-          )}
-        </AutomationCardShell>
-      ))}
+          {renderFields(featured)}
+        </FeaturedCard>
+      )}
+
+      {duringCall.length > 0 && (
+        <>
+          <h2 style={{ margin: "28px 0 12px" }}>During the call</h2>
+          <div className="card" style={{ padding: 0, marginBottom: 24 }}>
+            {duringCall.map((card, i) => (
+              <AutomationRow
+                key={card.type}
+                card={card}
+                canManage={canManage}
+                toggling={togglingType === card.type}
+                isLast={i === duringCall.length - 1}
+                onToggle={(enabled) => handleToggle(card.type, enabled)}
+                onLockedClick={() => setLockedCard(card)}
+              >
+                {renderFields(card)}
+              </AutomationRow>
+            ))}
+          </div>
+        </>
+      )}
+
+      {afterCall.length > 0 && (
+        <>
+          <h2 style={{ margin: "28px 0 12px" }}>After the call</h2>
+          <div className="card" style={{ padding: 0 }}>
+            {afterCall.map((card, i) => (
+              <AutomationRow
+                key={card.type}
+                card={card}
+                canManage={canManage}
+                toggling={togglingType === card.type}
+                isLast={i === afterCall.length - 1}
+                onToggle={(enabled) => handleToggle(card.type, enabled)}
+                onLockedClick={() => setLockedCard(card)}
+              >
+                {renderFields(card)}
+              </AutomationRow>
+            ))}
+          </div>
+        </>
+      )}
+
       <UpgradePopup
         open={lockedCard !== null}
         featureName={lockedCard?.label ?? ""}
