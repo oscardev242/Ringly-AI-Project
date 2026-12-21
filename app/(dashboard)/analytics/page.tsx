@@ -1,5 +1,10 @@
 import { getAnalytics, type AnalyticsRangeDays } from "@/lib/actions/analytics";
 import { RangeSelect } from "./range-select";
+import { CustomAnalyticsSection } from "./custom-analytics-section";
+import { getCurrentMembership } from "@/lib/current-business";
+import { createClient } from "@/lib/supabase/server";
+import { getBusinessPlanId } from "@/lib/plan-limits";
+import { canAccessCustomAnalytics, minimumPlanFor } from "@/lib/entitlements";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
@@ -73,6 +78,15 @@ export default async function AnalyticsPage({
 }) {
   const { range } = await searchParams;
   const rangeDays: AnalyticsRangeDays = range === "30" ? 30 : range === "90" ? 90 : 7;
+
+  const membership = await getCurrentMembership();
+  let hasCustomAnalytics = false;
+  let customAnalyticsMinPlan = minimumPlanFor("customAnalytics");
+  if (membership) {
+    const supabase = await createClient();
+    const planId = await getBusinessPlanId(supabase, membership.businessId);
+    hasCustomAnalytics = canAccessCustomAnalytics(planId);
+  }
 
   const result = await getAnalytics(rangeDays);
   const loadError = "error" in result ? result.error : null;
@@ -273,6 +287,20 @@ export default async function AnalyticsPage({
             </p>
           </section>
         </div>
+
+        <CustomAnalyticsSection
+          hasAccess={hasCustomAnalytics}
+          minPlanId={customAnalyticsMinPlan}
+          data={
+            data
+              ? {
+                  outcomes: data.outcomes,
+                  bookingRate: data.bookingRate,
+                  repeatCallerPct: data.repeatCallerPct,
+                }
+              : null
+          }
+        />
       </div>
     </div>
   );

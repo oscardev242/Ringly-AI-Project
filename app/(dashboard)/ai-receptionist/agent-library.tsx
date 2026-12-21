@@ -309,7 +309,17 @@ function AgentRow({
   );
 }
 
-function ImportRow({ agent, onImported }: { agent: ImportableAgent; onImported: () => void }) {
+function ImportRow({
+  agent,
+  onImported,
+  allowCustomAgents,
+  onLocked,
+}: {
+  agent: ImportableAgent;
+  onImported: () => void;
+  allowCustomAgents: boolean;
+  onLocked: () => void;
+}) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -328,7 +338,11 @@ function ImportRow({ agent, onImported }: { agent: ImportableAgent; onImported: 
           className="btn soft"
           type="button"
           disabled={isPending}
-          onClick={() =>
+          onClick={() => {
+            if (!allowCustomAgents) {
+              onLocked();
+              return;
+            }
             startTransition(async () => {
               const res = await importExistingAgent(agent.agentId);
               if (res && "error" in res) {
@@ -336,8 +350,8 @@ function ImportRow({ agent, onImported }: { agent: ImportableAgent; onImported: 
                 return;
               }
               onImported();
-            })
-          }
+            });
+          }}
         >
           {isPending ? "Importing…" : "Import"}
         </button>
@@ -425,7 +439,13 @@ export function AgentLibrary({
           <h3 style={{ marginTop: 18, marginBottom: 4 }}>Agents in Retell not yet connected</h3>
           <div className="rows">
             {importable.map((a) => (
-              <ImportRow key={a.agentId} agent={a} onImported={refresh} />
+              <ImportRow
+                key={a.agentId}
+                agent={a}
+                onImported={refresh}
+                allowCustomAgents={allowCustomAgents}
+                onLocked={() => setShowUpgrade(true)}
+              />
             ))}
           </div>
         </>

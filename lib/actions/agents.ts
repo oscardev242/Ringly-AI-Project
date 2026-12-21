@@ -348,6 +348,20 @@ export async function importExistingAgent(retellAgentId: string): Promise<Action
     return { error: "Only the business owner can import an agent." };
   }
 
+  // Importing an arbitrary agent already built in Retell is functionally
+  // the same as custom voice-agent creation (it can carry any custom
+  // prompt/voice/behavior) — without this gate a Free/Growth business could
+  // bypass createBuilderAgent's plan check entirely by building the agent
+  // directly in Retell's own console and "importing" it here instead.
+  const gateClient = await createClient();
+  const planId = await getBusinessPlanId(gateClient, membership.businessId);
+  if (!canCreateCustomVoiceAgent(planId)) {
+    const minPlan = minimumPlanFor("customVoiceAgents");
+    return {
+      error: `Custom voice agents are available on ${getPlan(minPlan).name} and above. Upgrade to import an existing agent.`,
+    };
+  }
+
   // Cross-tenant existence check — RLS scopes every ordinary query to this
   // business's own rows, so it can't by itself see whether another business
   // already tracks this retell_agent_id. Reading (never writing) across
