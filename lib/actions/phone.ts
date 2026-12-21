@@ -29,7 +29,18 @@ import {
 } from "@/lib/twilio";
 import { buildAgentPrompt, type PromptBusinessRow } from "@/lib/retell-prompt";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
-import { hasReachedPhoneLimit } from "@/lib/plan-limits";
+import { hasReachedPhoneLimit, getBusinessPlanId } from "@/lib/plan-limits";
+import { getPlan, type PlanId } from "@/lib/plans";
+
+const PLAN_ORDER: PlanId[] = ["free", "growth", "pro", "enterprise", "custom"];
+function minimumPlanForMorePhoneNumbers(currentPlanId: PlanId): PlanId {
+  const currentLimit = getPlan(currentPlanId).phoneLimit;
+  for (const planId of PLAN_ORDER) {
+    const limit = getPlan(planId).phoneLimit;
+    if (limit === null || (currentLimit !== null && limit > currentLimit)) return planId;
+  }
+  return "custom";
+}
 import { buildKnowledgeFaqsText } from "@/lib/knowledge-text";
 import type { ServiceDraft, FaqDraft, KnowledgeDraft } from "@/lib/actions/knowledge-assistant";
 
@@ -340,10 +351,12 @@ const US_E164 = /^\+1[2-9]\d{9}$/;
 // migration 0007's unique index on (business_id, phone_number)) closes the
 // double-click/two-tab race that a plain check-then-act "does a row already
 // exist" query can't.
+export type ClaimNumberState = { error: string; planLimit?: { minPlanId: PlanId } } | undefined;
+
 export async function claimNumber(
   phoneNumber: string,
   confirmedMonthlyRental: number,
-): Promise<ActionState> {
+): Promise<ClaimNumberState> {
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {
     return { error: "Only the business owner can purchase a phone number." };
@@ -380,8 +393,10 @@ export async function claimNumber(
   const supabase = await createClient();
   const phoneLimit = await hasReachedPhoneLimit(supabase, membership.businessId);
   if (phoneLimit.limited) {
+    const currentPlanId = await getBusinessPlanId(supabase, membership.businessId);
     return {
       error: `Your plan allows ${phoneLimit.limit} phone number connection${phoneLimit.limit === 1 ? "" : "s"}. Upgrade your plan to connect another. No charge has been made.`,
+      planLimit: { minPlanId: minimumPlanForMorePhoneNumbers(currentPlanId) },
     };
   }
 

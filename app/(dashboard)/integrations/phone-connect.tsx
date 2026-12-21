@@ -11,6 +11,8 @@ import {
 } from "@/lib/actions/phone";
 import type { AvailableNumber, UsNumberPricing } from "@/lib/twilio";
 import { WebCallTest } from "./web-call-test";
+import { UpgradePopup } from "@/components/upgrade-popup";
+import type { PlanId } from "@/lib/plans";
 
 function formatPhoneNumber(e164: string): string {
   const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
@@ -29,6 +31,7 @@ function PurchaseConfirm({
 }) {
   const [quote, setQuote] = useState<UsNumberPricing | { error: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [upgradeMinPlan, setUpgradeMinPlan] = useState<PlanId | null>(null);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -41,7 +44,11 @@ function PurchaseConfirm({
     startTransition(async () => {
       const res = await claimNumber(number.phoneNumber, quote.monthlyRental);
       if (res?.error) {
-        setError(res.error);
+        if (res.planLimit) {
+          setUpgradeMinPlan(res.planLimit.minPlanId);
+        } else {
+          setError(res.error);
+        }
         return;
       }
       onPurchased();
@@ -77,6 +84,14 @@ function PurchaseConfirm({
           Cancel
         </button>
       </div>
+      <UpgradePopup
+        open={upgradeMinPlan !== null}
+        featureName="More phone number connections"
+        reasonText="Your current plan's phone number connection limit has been reached."
+        minPlanId={upgradeMinPlan ?? "enterprise"}
+        benefits={["Connect another business phone number", "Keep every line on its own AI receptionist"]}
+        onClose={() => setUpgradeMinPlan(null)}
+      />
     </div>
   );
 }

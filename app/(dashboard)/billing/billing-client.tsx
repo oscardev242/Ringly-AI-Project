@@ -36,6 +36,15 @@ const STATUS_DISPLAY: Record<string, { label: string; tone: "ok" | "bad" | "off"
   paused: { label: "Paused", tone: "off" },
 };
 
+function FeatureRow({ label, unlocked }: { label: string; unlocked: boolean }) {
+  return (
+    <li className="row" style={{ justifyContent: "space-between" }}>
+      <span className="sub">{label}</span>
+      <span className={`chip ${unlocked ? "ok" : "off"}`}>{unlocked ? "Included" : "Locked"}</span>
+    </li>
+  );
+}
+
 export function BillingClient({ overview }: { overview: BillingOverview }) {
   const {
     isOwner,
@@ -47,6 +56,9 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
     hasPaymentMethod,
     usageMinutes,
     callsUsed,
+    calendarConnectionsUsed,
+    phoneConnectionsUsed,
+    entitlements,
     availablePlans,
   } = overview;
 
@@ -277,6 +289,54 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
                 monthly cap.
               </p>
             )}
+          </section>
+
+          <section className="card">
+            <h2>Connections &amp; features</h2>
+            <div className="g2" style={{ marginTop: 14 }}>
+              <div>
+                <div className="split">
+                  <span className="sub">Calendar connections</span>
+                  <span className="sub num">
+                    {calendarConnectionsUsed}
+                    {entitlements.calendarLimit !== null ? ` / ${entitlements.calendarLimit}` : " (unlimited)"}
+                  </span>
+                </div>
+                {entitlements.calendarLimit !== null && (
+                  <div className="meter" style={{ marginTop: 8 }}>
+                    <i
+                      style={{
+                        width: `${Math.min(100, Math.round((calendarConnectionsUsed / Math.max(1, entitlements.calendarLimit)) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="split">
+                  <span className="sub">Phone number connections</span>
+                  <span className="sub num">
+                    {phoneConnectionsUsed}
+                    {entitlements.phoneLimit !== null ? ` / ${entitlements.phoneLimit}` : " (unlimited)"}
+                  </span>
+                </div>
+                {entitlements.phoneLimit !== null && (
+                  <div className="meter" style={{ marginTop: 8 }}>
+                    <i
+                      style={{
+                        width: `${Math.min(100, Math.round((phoneConnectionsUsed / Math.max(1, entitlements.phoneLimit)) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+            <ul style={{ margin: "18px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 8 }}>
+              <FeatureRow label="Custom voice-agent creation" unlocked={entitlements.customVoiceAgents} />
+              <FeatureRow label="Priority customer support" unlocked={entitlements.prioritySupport} />
+              <FeatureRow label="Custom-built metrics and analytics" unlocked={entitlements.customAnalytics} />
+              <FeatureRow label="Custom business portal" unlocked={entitlements.customPortal} />
+            </ul>
           </section>
 
           <section className="card">
