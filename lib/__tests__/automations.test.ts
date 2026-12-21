@@ -10,14 +10,10 @@ describe("isAutomationAllowedForPlan", () => {
     expect(isAutomationAllowedForPlan("free", "sms_follow_up")).toBe(true);
   });
 
-  it("allows SMS follow-up, job reminders and urgent escalation on Growth", async () => {
+  it("allows only the two default workflows (SMS follow-up, job reminders) on Growth", async () => {
     const { isAutomationAllowedForPlan, allowedAutomationsForPlan } = await import("@/lib/automations");
-    expect(allowedAutomationsForPlan("growth").sort()).toEqual([
-      "job_reminders",
-      "sms_follow_up",
-      "urgent_escalation",
-    ]);
-    expect(isAutomationAllowedForPlan("growth", "repeat_customer_id")).toBe(false);
+    expect(allowedAutomationsForPlan("growth").sort()).toEqual(["job_reminders", "sms_follow_up"]);
+    expect(isAutomationAllowedForPlan("growth", "urgent_escalation")).toBe(false);
     expect(isAutomationAllowedForPlan("growth", "sms_follow_up")).toBe(true);
   });
 

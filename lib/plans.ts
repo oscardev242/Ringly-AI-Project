@@ -55,7 +55,7 @@ export const PLANS: Plan[] = [
     features: [
       "300 minutes",
       "24/7 AI answering",
-      "Default receptionist abilities (3)",
+      "Default receptionist abilities (2)",
       "3 calendar connections",
       "Default voice agents",
       "1 number connection",

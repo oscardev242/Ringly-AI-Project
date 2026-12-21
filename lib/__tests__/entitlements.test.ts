@@ -16,14 +16,14 @@ describe("getEntitlementsForPlan", () => {
     expect(e.customPortal).toBe(false);
   });
 
-  it("matches the Growth plan's spec: 300 minutes, 3 calendars, 1 phone, 3 abilities, no custom agents", async () => {
+  it("matches the Growth plan's spec: 300 minutes, 3 calendars, 1 phone, 2 abilities, no custom agents", async () => {
     const { getEntitlementsForPlan } = await import("@/lib/entitlements");
     const e = getEntitlementsForPlan("growth");
     expect(e.monthlyPrice).toBe(249);
     expect(e.minutesIncluded).toBe(300);
     expect(e.calendarLimit).toBe(3);
     expect(e.phoneLimit).toBe(1);
-    expect(e.automations.sort()).toEqual(["job_reminders", "sms_follow_up", "urgent_escalation"]);
+    expect(e.automations.sort()).toEqual(["job_reminders", "sms_follow_up"]);
     expect(e.customVoiceAgents).toBe(false);
     expect(e.prioritySupport).toBe(false);
     expect(e.customAnalytics).toBe(false);
@@ -99,7 +99,7 @@ describe("minimumPlanFor / minimumPlanForAutomation", () => {
     const { minimumPlanForAutomation } = await import("@/lib/entitlements");
     expect(minimumPlanForAutomation("sms_follow_up")).toBe("free");
     expect(minimumPlanForAutomation("job_reminders")).toBe("free");
-    expect(minimumPlanForAutomation("urgent_escalation")).toBe("growth");
+    expect(minimumPlanForAutomation("urgent_escalation")).toBe("pro");
     expect(minimumPlanForAutomation("repeat_customer_id")).toBe("pro");
   });
 });

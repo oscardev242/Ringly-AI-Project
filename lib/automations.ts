@@ -135,13 +135,13 @@ export const AUTOMATION_META: Record<AutomationType, { label: string; descriptio
   },
 };
 
-// Plan gating per the subscription-tiers spec: Free gets its two named
-// "default workflows" (SMS follow-up, job reminders). Growth adds urgent
-// job escalation on top of those same two ("Default receptionist
-// abilities" in plans.ts — kept in sync with this list). Pro, Enterprise
-// and Custom get all 7 ("All receptionist abilities/features").
+// Plan gating per the subscription-tiers spec: Free and Growth both get
+// only the two named default workflows (SMS follow-up, job reminders —
+// "Default receptionist abilities" in plans.ts, kept in sync with this
+// list). Pro, Enterprise and Custom get all 7 ("All receptionist
+// abilities/features").
 const FREE_AUTOMATIONS: AutomationType[] = ["sms_follow_up", "job_reminders"];
-const GROWTH_AUTOMATIONS: AutomationType[] = ["sms_follow_up", "job_reminders", "urgent_escalation"];
+const GROWTH_AUTOMATIONS: AutomationType[] = ["sms_follow_up", "job_reminders"];
 
 export function isAutomationAllowedForPlan(planId: PlanId, type: AutomationType): boolean {
   if (planId === "free") return FREE_AUTOMATIONS.includes(type);
