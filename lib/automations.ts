@@ -278,6 +278,32 @@ export async function logAutomationRun(
   return { id: data.id, duplicate: false };
 }
 
+// Called when an appointment is cancelled or rescheduled — a reminder row
+// still `scheduled`/`awaiting_reply` for it is stale (wrong time, or
+// shouldn't send at all anymore), and a `failed` one (e.g. a transient
+// provider outage) would otherwise permanently block a retry: the dedupe
+// index (business, type, trigger_ref, run_key) is keyed by existence alone,
+// not status, so any of these three left behind suppresses that interval
+// for this appointment forever, reschedule or not. `resolved` rows (a reply
+// already handled) are intentionally left alone — that's real history, not
+// something a reschedule should erase.
+export async function clearPendingRunsForTrigger(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: SupabaseClient<any>,
+  businessId: string,
+  type: AutomationType,
+  triggerRef: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("automation_runs")
+    .delete()
+    .eq("business_id", businessId)
+    .eq("automation_type", type)
+    .eq("trigger_ref", triggerRef)
+    .in("status", ["scheduled", "awaiting_reply", "failed"]);
+  if (error) console.error(`[clearPendingRunsForTrigger] delete failed for ${type}:`, error);
+}
+
 export async function updateAutomationRun(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,

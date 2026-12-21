@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createEvent, listCalendars, listEvents, deleteEvent, updateEvent, type CreateEventInput } from "@/lib/apiroc";
 import { findOrCreateCustomer } from "@/lib/customers";
+import { clearPendingRunsForTrigger } from "@/lib/automations";
 
 export type ConfirmBookingInput = {
   businessId: string;
@@ -165,7 +166,7 @@ export async function cancelAppointmentCore(
 ): Promise<AppointmentMutationResult> {
   const { data: appointment } = await supabase
     .from("appointments")
-    .select("id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .select("id, business_id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
     .eq("id", appointmentId)
     .maybeSingle();
 
@@ -193,6 +194,10 @@ export async function cancelAppointmentCore(
     console.error("[cancelAppointmentCore] appointments update failed:", error);
     return { error: "Cancelled on the calendar, but updating it here failed." };
   }
+  // A cancelled appointment should never still get a reminder that was
+  // mid-flight, and a cancel is the one case where it must not come back at
+  // all (unlike reschedule, nothing will re-trigger this trigger_ref again).
+  await clearPendingRunsForTrigger(supabase, appointment.business_id, "job_reminders", appointmentId);
   return { ok: true };
 }
 
@@ -205,7 +210,7 @@ export async function rescheduleAppointmentCore(
 ): Promise<AppointmentMutationResult> {
   const { data: appointment } = await supabase
     .from("appointments")
-    .select("id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .select("id, business_id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
     .eq("id", appointmentId)
     .maybeSingle();
 
@@ -236,6 +241,10 @@ export async function rescheduleAppointmentCore(
     console.error("[rescheduleAppointmentCore] appointments update failed:", error);
     return { error: "Moved on the calendar, but updating it here failed." };
   }
+  // The new time needs its own reminders — a reminder interval already sent
+  // or awaiting a reply for the old time must not permanently block that
+  // same interval from firing again for the new time.
+  await clearPendingRunsForTrigger(supabase, appointment.business_id, "job_reminders", appointmentId);
   return { ok: true };
 }
 

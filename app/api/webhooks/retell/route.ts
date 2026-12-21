@@ -173,6 +173,7 @@ export async function POST(request: Request) {
           .join("\n");
 
         let ok = true;
+        const errors: string[] = [];
         if (urgentAutomation.config.smsEnabled && urgentAutomation.config.contactPhone) {
           try {
             await sendSms({
@@ -183,6 +184,7 @@ export async function POST(request: Request) {
           } catch (err) {
             console.error("[webhooks/retell] urgent alert sms failed:", err);
             ok = false;
+            errors.push(`sms: ${String(err)}`);
           }
         }
         if (urgentAutomation.config.emailEnabled && urgentAutomation.config.contactEmail) {
@@ -191,7 +193,10 @@ export async function POST(request: Request) {
             subject: "Urgent job alert",
             body: summary,
           });
-          if ("error" in result) ok = false;
+          if ("error" in result) {
+            ok = false;
+            errors.push(`email: ${result.error}`);
+          }
         }
         await logAutomationRun(supabase, {
           businessId: callRow.business_id,
@@ -199,6 +204,7 @@ export async function POST(request: Request) {
           triggerRef: alert.id,
           runKey: "alert",
           status: ok ? "sent" : "failed",
+          error: errors.length ? errors.join("; ") : null,
         });
       }
     }

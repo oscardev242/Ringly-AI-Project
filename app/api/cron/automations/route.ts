@@ -257,6 +257,7 @@ async function runUrgentEscalations(supabase: DB) {
         .join("\n");
 
       let ok = true;
+      const errors: string[] = [];
       if (automation.config.altContactPhone) {
         const from = await connectedNumberFor(supabase, businessId);
         if (from) {
@@ -265,7 +266,11 @@ async function runUrgentEscalations(supabase: DB) {
           } catch (err) {
             console.error("[cron/automations] urgent escalation sms failed:", err);
             ok = false;
+            errors.push(`sms: ${String(err)}`);
           }
+        } else {
+          ok = false;
+          errors.push("sms: no_phone_number");
         }
       }
       if (automation.config.altContactEmail) {
@@ -274,14 +279,20 @@ async function runUrgentEscalations(supabase: DB) {
           subject: "Unresolved urgent job alert",
           body: summary,
         });
-        if ("error" in result) ok = false;
+        if ("error" in result) {
+          ok = false;
+          errors.push(`email: ${result.error}`);
+        }
       }
 
       await supabase
         .from("urgent_alerts")
         .update({ status: "escalated", escalated_at: new Date().toISOString() })
         .eq("id", alert.id);
-      await updateAutomationRun(supabase, reserved.id, { status: ok ? "sent" : "failed" });
+      await updateAutomationRun(supabase, reserved.id, {
+        status: ok ? "sent" : "failed",
+        error: errors.length ? errors.join("; ") : null,
+      });
     }
   }
 }

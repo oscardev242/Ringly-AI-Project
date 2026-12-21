@@ -5,6 +5,17 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/current-business", () => ({ getCurrentMembership: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/actions/agents", () => ({ updateBuilderAgent: vi.fn() }));
+// buildKnowledgeFaqsText (lib/knowledge-text.ts) checks the custom_knowledge
+// automation's plan/enabled gate before including knowledge_entries — these
+// two don't touch the mocked supabase chain below (which this file's tests
+// assume a fixed call order/count for), so they're stubbed instead of left
+// to run for real, same reason "server-only" itself is stubbed.
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/plan-limits", () => ({ getBusinessPlanId: vi.fn().mockResolvedValue("pro") }));
+vi.mock("@/lib/automations", () => ({
+  getAutomation: vi.fn().mockResolvedValue({ enabled: true, config: {} }),
+  isAutomationAllowedForPlan: vi.fn().mockReturnValue(true),
+}));
 
 type MockResult = { data?: unknown; error?: unknown };
 

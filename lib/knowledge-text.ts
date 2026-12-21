@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ServiceDraft, KnowledgeDraft } from "@/lib/actions/knowledge-assistant";
 import { updateBuilderAgent } from "@/lib/actions/agents";
 import type { AgentBuilderConfig } from "@/lib/retell-agent-config";
+import { getAutomation, isAutomationAllowedForPlan } from "@/lib/automations";
+import { getBusinessPlanId } from "@/lib/plan-limits";
 
 function priceLine(s: ServiceDraft): string {
   const from = s.from.trim();
@@ -66,6 +68,16 @@ export async function buildKnowledgeFaqsText(
   draft: KnowledgeDraft,
 ): Promise<string> {
   const base = knowledgeDraftToPromptText(draft);
+
+  // Custom knowledge (automation E) feeds this same prompt, but only while
+  // the business has actually switched it on (and the plan still allows
+  // it) — turning it off must stop it reaching the agent without deleting
+  // the saved entries, so this is a read-time gate, not a write-time one.
+  const planId = await getBusinessPlanId(supabase, businessId);
+  if (!isAutomationAllowedForPlan(planId, "custom_knowledge")) return base;
+  const automation = await getAutomation(supabase, businessId, "custom_knowledge");
+  if (!automation.enabled) return base;
+
   const { data: entries } = await supabase
     .from("knowledge_entries")
     .select("title, body")
