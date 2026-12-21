@@ -17,6 +17,7 @@ export type ConnectionSummary = {
   id: string;
   provider: "google" | "microsoft" | "apple" | "caldav";
   connectedEmail: string | null;
+  calendarName: string | null;
   status: "connecting" | "connected" | "error" | "disconnected";
   lastError: string | null;
 };
@@ -117,9 +118,10 @@ function CalendarSlide({ connection, onDisconnected }: { connection: CalendarCon
     <div className="card" style={{ minHeight: 140 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
-          <h3 style={{ margin: 0 }}>{PROVIDER_LABEL[connection.provider]}</h3>
+          <h3 style={{ margin: 0 }}>{connection.calendarName ?? PROVIDER_LABEL[connection.provider]}</h3>
           <p className="sub" style={{ margin: "4px 0 0" }}>
-            {connection.connectedEmail ?? "No account email on file"}
+            {PROVIDER_LABEL[connection.provider]}
+            {connection.connectedEmail ? ` — ${connection.connectedEmail}` : ""}
           </p>
         </div>
         <span className={status.cls}>{status.label}</span>

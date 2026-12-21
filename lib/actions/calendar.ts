@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { confirmBooking, cancelAppointmentCore, rescheduleAppointmentCore } from "@/lib/booking";
-import { connectBasicAuth, deleteEndUserAccount, listCalendars, listEvents } from "@/lib/apiroc";
+import {
+  connectBasicAuth,
+  deleteEndUserAccount,
+  getPrimaryCalendarName,
+  listCalendars,
+  listEvents,
+} from "@/lib/apiroc";
 import { hasReachedCalendarLimit, getBusinessPlanId } from "@/lib/plan-limits";
 import { getPlan } from "@/lib/plans";
 import { isAutomationAllowedForPlan, getAutomation } from "@/lib/automations";
@@ -96,6 +102,7 @@ export type CalendarConnectionRow = {
   id: string;
   provider: "google" | "microsoft" | "apple" | "caldav";
   connectedEmail: string | null;
+  calendarName: string | null;
   status: "connecting" | "connected" | "error" | "disconnected";
   lastError: string | null;
   createdAt: string;
@@ -115,7 +122,7 @@ export async function listCalendarConnections(): Promise<CalendarConnectionsOver
   const [{ data, error }, planId] = await Promise.all([
     supabase
       .from("calendar_connections")
-      .select("id, provider, connected_email, status, last_error, created_at")
+      .select("id, provider, connected_email, calendar_name, apiroc_end_user_account_id, status, last_error, created_at")
       .eq("business_id", membership.businessId)
       .neq("status", "disconnected")
       .order("created_at", { ascending: false }),
@@ -127,10 +134,27 @@ export async function listCalendarConnections(): Promise<CalendarConnectionsOver
     return { error: "Couldn't load calendar connections." };
   }
 
-  const connections: CalendarConnectionRow[] = (data ?? []).map((row) => ({
+  // Connections created before calendar_name existed (or whose fetch failed
+  // at connect time) have it null — backfill opportunistically so existing
+  // calendars pick up their real name without a one-off data migration.
+  const rows = data ?? [];
+  await Promise.all(
+    rows
+      .filter((row) => row.status === "connected" && !row.calendar_name)
+      .map(async (row) => {
+        const name = await getPrimaryCalendarName(row.apiroc_end_user_account_id);
+        if (name) {
+          row.calendar_name = name;
+          await supabase.from("calendar_connections").update({ calendar_name: name }).eq("id", row.id);
+        }
+      }),
+  );
+
+  const connections: CalendarConnectionRow[] = rows.map((row) => ({
     id: row.id,
     provider: row.provider,
     connectedEmail: row.connected_email,
+    calendarName: row.calendar_name,
     status: row.status,
     lastError: row.last_error,
     createdAt: row.created_at,
@@ -177,12 +201,15 @@ export async function connectAppleCalendar(
     };
   }
 
+  const calendarName = await getPrimaryCalendarName(account.id);
+
   const { error } = await supabase.from("calendar_connections").upsert(
     {
       business_id: membership.businessId,
       provider: "apple",
       apiroc_end_user_account_id: account.id,
       connected_email: account.email,
+      calendar_name: calendarName,
       status: "connected",
       last_error: null,
     },

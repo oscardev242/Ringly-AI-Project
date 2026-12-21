@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getEndUserAccount } from "@/lib/apiroc";
+import { getEndUserAccount, getPrimaryCalendarName } from "@/lib/apiroc";
 
 function redirectTo(path: string) {
   return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}`);
@@ -50,6 +50,8 @@ export async function GET(request: Request) {
     | "apple"
     | "caldav";
 
+  const calendarName = await getPrimaryCalendarName(endUserAccountId);
+
   // RLS (owners-only insert/update on calendar_connections) is the real
   // security boundary here — this insert only succeeds if `user` is an
   // active owner of `businessId`, which is exactly what state claims. A
@@ -62,6 +64,7 @@ export async function GET(request: Request) {
       provider,
       apiroc_end_user_account_id: endUserAccountId,
       connected_email: account.email,
+      calendar_name: calendarName,
       status: "connected",
       last_error: null,
     },

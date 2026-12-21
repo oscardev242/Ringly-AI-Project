@@ -76,16 +76,17 @@ export default async function IntegrationsPage() {
     const supabase = await createClient();
     const { data } = await supabase
       .from("calendar_connections")
-      .select("provider, connected_email, status")
+      .select("provider, connected_email, calendar_name, status")
       .eq("business_id", membership.businessId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (data?.status === "connected") {
       calendarConnected = true;
-      calendarDetail = `${data.provider[0].toUpperCase()}${data.provider.slice(1)}${
-        data.connected_email ? ` — ${data.connected_email}` : ""
-      }`;
+      const providerLabel = `${data.provider[0].toUpperCase()}${data.provider.slice(1)}`;
+      calendarDetail = data.calendar_name
+        ? `${data.calendar_name} (${providerLabel})`
+        : `${providerLabel}${data.connected_email ? ` — ${data.connected_email}` : ""}`;
     }
   }
 

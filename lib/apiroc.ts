@@ -87,6 +87,22 @@ export async function listCalendars(endUserAccountId: string): Promise<ApirocCal
   return res.data;
 }
 
+// The name of the account's primary calendar (falling back to the first
+// one listed) — what we store as calendar_connections.calendar_name so the
+// UI can show the calendar's own name, not just the provider and email.
+// Returns null rather than throwing: callers treat a missing name as
+// "connected, name unknown yet" rather than failing the whole connection.
+export async function getPrimaryCalendarName(endUserAccountId: string): Promise<string | null> {
+  try {
+    const calendars = await listCalendars(endUserAccountId);
+    const primary = calendars.find((c) => c.isPrimary) ?? calendars[0];
+    return primary?.name ?? null;
+  } catch (err) {
+    console.error("[getPrimaryCalendarName] listCalendars failed:", err);
+    return null;
+  }
+}
+
 export async function listEvents(
   endUserAccountId: string,
   calendarId: string,
