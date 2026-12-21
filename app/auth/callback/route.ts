@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import {
-  PENDING_SIGNUP_COOKIE,
-  completeBusinessSetup,
-  type PendingSignup,
-} from "@/lib/pending-signup";
+import { activateInviteIfPending, getPendingSignup } from "@/lib/pending-signup";
+import { createCheckoutSessionForUser } from "@/lib/actions/billing";
+import { isPaidPlanId } from "@/lib/plans";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -23,26 +20,33 @@ export async function GET(request: Request) {
       });
     }
     if (!error && data.user) {
-      // Only present right after a signup that needed email confirmation —
-      // absent for login, password reset or OAuth, so this can't run
-      // business setup on any other kind of callback.
-      const cookieStore = await cookies();
-      const pendingRaw = cookieStore.get(PENDING_SIGNUP_COOKIE)?.value;
-      if (pendingRaw) {
-        cookieStore.delete(PENDING_SIGNUP_COOKIE);
-        try {
-          const pending = JSON.parse(pendingRaw) as PendingSignup;
-          await completeBusinessSetup(
-            supabase,
-            data.user.email ?? "",
-            data.user.id,
-            pending,
-          );
-        } catch {
-          // Malformed cookie — nothing to recover; let the user into the
-          // app, same as an RPC failure above would.
-        }
+      const email = data.user.email ?? "";
+
+      // Only ever true right after a signup that needed email confirmation
+      // — absent for login, password reset or OAuth.
+      const wasInvited = await activateInviteIfPending(email, data.user.id);
+      if (wasInvited) {
+        return NextResponse.redirect(`${origin}${next}`);
       }
+
+      let pending = null;
+      try {
+        pending = await getPendingSignup(data.user.id);
+      } catch (err) {
+        // Don't let a lookup failure break login/password-reset/OAuth
+        // callbacks that happen to share this route — fall through to the
+        // normal `next` redirect instead.
+        console.error("[auth/callback] getPendingSignup failed:", err);
+      }
+      if (pending && isPaidPlanId(pending.planId)) {
+        const checkout = await createCheckoutSessionForUser(data.user.id, email, pending.planId);
+        if (!("error" in checkout)) {
+          return NextResponse.redirect(checkout.url);
+        }
+        console.error("[auth/callback] checkout session creation failed:", checkout.error);
+        return NextResponse.redirect(`${origin}/signup/canceled?plan=${pending.planId}`);
+      }
+
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidTwilioSignature } from "@/lib/twilio";
 import { registerPhoneCall } from "@/lib/retell";
+import { formatNowInTimeZone } from "@/lib/timezone";
+import { findOrCreateCustomer } from "@/lib/customers";
 
 function twiml(xml: string) {
   return new NextResponse(`<?xml version="1.0" encoding="UTF-8"?>${xml}`, {
@@ -90,6 +92,13 @@ export async function POST(request: Request) {
     return sayAndHangup("Sorry, the AI receptionist isn't connected yet. Goodbye.");
   }
 
+  const { data: business } = await supabase
+    .from("businesses")
+    .select("timezone")
+    .eq("id", phoneConnection.business_id)
+    .maybeSingle();
+  const timeZone = business?.timezone || "UTC";
+
   let registered;
   try {
     registered = await registerPhoneCall({
@@ -97,6 +106,10 @@ export async function POST(request: Request) {
       fromNumber,
       toNumber,
       direction: "inbound",
+      retellLlmDynamicVariables: {
+        current_datetime: formatNowInTimeZone(timeZone),
+        business_timezone: timeZone,
+      },
     });
   } catch (err) {
     console.error("[webhooks/twilio/voice] registerPhoneCall failed:", err);
@@ -119,6 +132,21 @@ export async function POST(request: Request) {
     console.error("[webhooks/twilio/voice] calls insert failed:", error);
     // Don't fail the call over a logging error — the caller still deserves
     // to reach the receptionist.
+  }
+
+  // Every caller is a Customer Base entry, same promise the Customers page
+  // already makes ("they'll show up here the first time Ringly takes a
+  // call") — this is what actually fulfills it. Best-effort, after the
+  // call is already routed: a hiccup here must never cost the caller their
+  // connection to the receptionist.
+  if (fromNumber) {
+    const customerResult = await findOrCreateCustomer(supabase, {
+      businessId: phoneConnection.business_id,
+      phone: fromNumber,
+    });
+    if ("error" in customerResult) {
+      console.error("[webhooks/twilio/voice] findOrCreateCustomer failed:", customerResult.error);
+    }
   }
 
   return twiml(`<Response><Dial><Sip>sip:${registered.call_id}@sip.retellai.com</Sip></Dial></Response>`);

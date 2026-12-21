@@ -1,5 +1,26 @@
 import { getCurrentMembership } from "@/lib/current-business";
+import { getOverviewData } from "@/lib/actions/overview";
 import { AskRingly } from "./ask-ringly";
+
+function formatPhoneNumber(e164: string | null): string {
+  if (!e164) return "an unknown number";
+  const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
+  if (!match) return e164;
+  return `(${match[1]}) ${match[2]}-${match[3]}`;
+}
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+
+function formatRelative(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 // The shared dashboard layout already opts out of instant-navigation
 // validation, but per-page segments are still validated independently —
@@ -50,7 +71,9 @@ const ClockIcon = (
 );
 
 export default async function OverviewPage() {
-  const membership = await getCurrentMembership();
+  const [membership, result] = await Promise.all([getCurrentMembership(), getOverviewData()]);
+  const loadError = result && "error" in result ? result.error : null;
+  const data = result && "error" in result ? null : result;
 
   return (
     <div className="frame">
@@ -61,32 +84,89 @@ export default async function OverviewPage() {
             Here&apos;s what {membership?.businessName} needs today.
           </p>
         </div>
-        <span className="chip off">AI receptionist not connected yet</span>
+        <span className={`chip ${data?.isReceptionistConnected ? "" : "off"}`}>
+          {data?.isReceptionistConnected
+            ? "AI receptionist connected"
+            : "AI receptionist not connected yet"}
+        </span>
       </div>
+
+      {loadError && (
+        <p className="err" role="alert" style={{ marginBottom: 12 }}>
+          {loadError}
+        </p>
+      )}
 
       <AskRingly />
 
       <div className="g4" style={{ marginBottom: 18 }}>
-        <Kpi label="Conversations handled" value="0" icon={ChatIcon} />
-        <Kpi label="Answered by AI alone" value="—" icon={PersonIcon} />
-        <Kpi label="Appointments booked" value="0" icon={CalendarIcon} />
+        <Kpi label="Conversations handled" value={String(data?.conversationsToday ?? 0)} icon={ChatIcon} />
+        <Kpi
+          label="Answered by AI alone"
+          value={data?.answeredByAiAlonePct != null ? `${data.answeredByAiAlonePct}%` : "—"}
+          icon={PersonIcon}
+        />
+        <Kpi label="Appointments booked" value={String(data?.appointmentsBookedToday ?? 0)} icon={CalendarIcon} />
         <Kpi label="Median reply time" value="—" icon={ClockIcon} />
       </div>
 
       <div className="g3">
         <section className="card">
           <h2>Needs your attention</h2>
-          <p className="empty">Nothing needs you right now.</p>
+          {!data || data.needsAttention.length === 0 ? (
+            <p className="empty">Nothing needs you right now.</p>
+          ) : (
+            <div className="stack" style={{ gap: 12 }}>
+              {data.needsAttention.map((item) => (
+                <div key={item.id}>
+                  <b style={{ display: "block" }}>{item.label}</b>
+                  {item.detail && <span className="sub">{item.detail}</span>}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
         <section className="card">
           <h2>Today&apos;s appointments</h2>
-          <p className="empty">No appointments today.</p>
+          {!data || "error" in data.todaysAppointments ? (
+            <p className="empty">
+              {data && "error" in data.todaysAppointments
+                ? data.todaysAppointments.error
+                : "No appointments today."}
+            </p>
+          ) : data.todaysAppointments.length === 0 ? (
+            <p className="empty">No appointments today.</p>
+          ) : (
+            <div className="stack" style={{ gap: 12 }}>
+              {data.todaysAppointments.map((a) => (
+                <div key={a.id} className="split">
+                  <span>{a.title}</span>
+                  <span className="sub">{formatTime(a.startsAt)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
         <section className="card">
           <h2>Live activity</h2>
-          <p className="empty">
-            Activity will show up here once Ringly starts taking calls.
-          </p>
+          {!data || data.liveActivity.length === 0 ? (
+            <p className="empty">
+              Activity will show up here once Ringly starts taking calls.
+            </p>
+          ) : (
+            <div className="stack" style={{ gap: 10 }}>
+              {data.liveActivity.map((item) => (
+                <div key={item.id} className="split">
+                  <span>
+                    {item.kind === "call"
+                      ? item.label.replace(/\+1\d{10}/, (m) => formatPhoneNumber(m))
+                      : item.label}
+                  </span>
+                  <time className="sub">{formatRelative(item.createdAt)}</time>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>

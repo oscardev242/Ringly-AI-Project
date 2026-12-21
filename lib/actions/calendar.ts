@@ -3,15 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
+import { confirmBooking } from "@/lib/booking";
 import {
   connectBasicAuth,
   deleteEndUserAccount,
-  createEvent,
   updateEvent,
   deleteEvent,
   listCalendars,
   listEvents,
-  type CreateEventInput,
 } from "@/lib/apiroc";
 
 export type ActionState = { error: string } | undefined;
@@ -188,10 +187,18 @@ export type BookAppointmentInput = {
   customerName: string;
   customerPhone?: string;
   customerEmail?: string;
+  service?: string;
+  location?: string;
   startsAt: string;
   endsAt: string;
   timeZone: string;
   notes?: string;
+  // Who actually confirmed this booking. Defaults to "staff" — today every
+  // caller is the dashboard's "Add appointment" dialog. Once the AI
+  // receptionist can confirm a booking live on a call, that path passes
+  // "ringly" here and gets a booking summary + notification for free (see
+  // below) with no further changes needed on this end.
+  bookedBy?: "ringly" | "staff";
 };
 
 export async function bookAppointment(
@@ -201,79 +208,25 @@ export async function bookAppointment(
   if (!membership) return { error: "Not signed in." };
 
   const supabase = await createClient();
-  const { data: connection } = await supabase
-    .from("calendar_connections")
-    .select("id, apiroc_end_user_account_id, status")
-    .eq("business_id", membership.businessId)
-    .eq("status", "connected")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const result = await confirmBooking(supabase, {
+    businessId: membership.businessId,
+    customerName: input.customerName,
+    customerPhone: input.customerPhone,
+    customerEmail: input.customerEmail,
+    service: input.service,
+    location: input.location,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    timeZone: input.timeZone,
+    notes: input.notes,
+    bookedBy: input.bookedBy ?? "staff",
+  });
 
-  if (!connection) {
-    return { error: "Calendar isn't connected." };
-  }
-
-  let apirocCalendarId: string;
-  try {
-    const calendars = await listCalendars(connection.apiroc_end_user_account_id);
-    const primary = calendars.find((c) => c.isPrimary) ?? calendars[0];
-    if (!primary) return { error: "No calendar found to book on." };
-    apirocCalendarId = primary.id;
-  } catch (err) {
-    console.error("[bookAppointment] listCalendars failed:", err);
-    return { error: "Couldn't reach the calendar provider. Try again." };
-  }
-
-  const eventInput: CreateEventInput = {
-    title: input.customerName,
-    description: input.notes,
-    start: { dateTime: input.startsAt, timeZone: input.timeZone },
-    end: { dateTime: input.endsAt, timeZone: input.timeZone },
-  };
-
-  let event;
-  try {
-    event = await createEvent(
-      connection.apiroc_end_user_account_id,
-      apirocCalendarId,
-      eventInput,
-    );
-  } catch (err) {
-    console.error("[bookAppointment] Apiroc createEvent failed:", err);
-    return { error: "Couldn't create the appointment on the calendar. Try again." };
-  }
-
-  const { data, error } = await supabase
-    .from("appointments")
-    .insert({
-      business_id: membership.businessId,
-      calendar_connection_id: connection.id,
-      apiroc_event_id: event.id,
-      apiroc_calendar_id: apirocCalendarId,
-      customer_name: input.customerName,
-      customer_phone: input.customerPhone ?? null,
-      customer_email: input.customerEmail ?? null,
-      starts_at: input.startsAt,
-      ends_at: input.endsAt,
-      booked_by: "staff",
-      notes: input.notes ?? null,
-    })
-    .select("id")
-    .single();
-
-  if (error || !data) {
-    console.error("[bookAppointment] appointments insert failed:", error);
-    // The calendar event was already created — leave it rather than risk a
-    // partial-rollback bug; surface the mismatch instead of hiding it.
-    return {
-      error:
-        "Appointment was created on the calendar, but saving it here failed. Check your calendar directly.",
-    };
-  }
+  if ("error" in result) return result;
 
   revalidatePath("/calendar");
-  return { appointmentId: data.id };
+  revalidatePath("/notifications");
+  return result;
 }
 
 export async function cancelAppointment(appointmentId: string): Promise<ActionState> {

@@ -1,46 +1,45 @@
+import { listCustomers } from "@/lib/actions/customers";
+import { getCurrentMembership } from "@/lib/current-business";
+import { getCallHistory } from "@/lib/actions/phone";
+import { CustomersClient } from "./customers-client";
+import { CallInbox } from "./conversations/call-inbox";
+
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
 
-export default function CustomersPage() {
+export default async function CustomersPage() {
+  const [customersResult, membership, callsResult] = await Promise.all([
+    listCustomers(),
+    getCurrentMembership(),
+    getCallHistory(),
+  ]);
+  const loadError = "error" in customersResult ? customersResult.error : null;
+  const customers = "error" in customersResult ? [] : customersResult;
+  const callsError = "error" in callsResult ? callsResult.error : null;
+  const calls = "error" in callsResult ? [] : callsResult;
+
   return (
-    <div className="frame">
-      <div className="top">
-        <h1>Customers</h1>
-        <p className="sub">Everyone who has called, texted or emailed.</p>
+    <>
+      {loadError && (
+        <p className="err" role="alert" style={{ marginBottom: 12 }}>
+          {loadError}
+        </p>
+      )}
+      <CustomersClient
+        initialCustomers={customers}
+        canManage={membership?.role === "owner" || membership?.role === "staff"}
+      />
+
+      <div className="top" style={{ marginTop: 28 }}>
+        <h2>Conversations</h2>
+        <p className="sub">Every call, text and email in one inbox.</p>
       </div>
-      <section className="card">
-        <div className="row" style={{ marginBottom: 8 }}>
-          <div className="search">
-            <input
-              type="search"
-              aria-label="Search customers"
-              placeholder="Search by name, number or email"
-              disabled
-            />
-          </div>
-        </div>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Status</th>
-                <th>Contact</th>
-                <th>Last heard from</th>
-                <th>Messages</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={5}>
-                  No customers yet. They&apos;ll show up here the first time
-                  Ringly takes a call, text or email.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+      {callsError && (
+        <p className="err" role="alert" style={{ marginBottom: 12 }}>
+          {callsError}
+        </p>
+      )}
+      <CallInbox calls={calls} />
+    </>
   );
 }

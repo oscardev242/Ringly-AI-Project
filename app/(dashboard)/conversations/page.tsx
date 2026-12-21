@@ -1,20 +1,7 @@
-import { getCallHistory } from "@/lib/actions/phone";
-import { CallInbox } from "./call-inbox";
+import { redirect } from "next/navigation";
 
-// See overview/page.tsx — per-page opt-out needed alongside the layout's.
-export const instant = false;
-
-export default async function ConversationsPage() {
-  const result = await getCallHistory();
-  const calls = "error" in result ? [] : result;
-
-  return (
-    <div className="frame">
-      <div className="top">
-        <h1>Conversations</h1>
-        <p className="sub">Every call, text and email in one inbox.</p>
-      </div>
-      <CallInbox calls={calls} />
-    </div>
-  );
+// Conversations is now part of the Customer Base page — keep this route
+// alive as a redirect so any existing bookmark/link still lands somewhere.
+export default function ConversationsRedirect() {
+  redirect("/customers");
 }

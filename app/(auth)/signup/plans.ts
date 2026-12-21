@@ -1,17 +1,3 @@
-// Placeholder tiers only — real pricing/plan structure is still pending from
-// the business owner. Swap this list once that's final; nothing else in the
-// signup flow needs to change to pick it up.
-export const PLANS: [string, number, string, string][] = [
-  ["starter", 59, "500 messages a month", "One calendar and missed-call text-back"],
-  [
-    "growth",
-    149,
-    "2,000 messages a month",
-    "The whole team, emergencies put through, review requests",
-  ],
-  ["scale", 349, "6,000 messages a month", "Several locations, set up with you"],
-];
-
 export const BUSINESS_TYPES: [string, string][] = [
   ["plumbing", "Plumbing"],
   ["electrical", "Electrical"],

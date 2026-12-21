@@ -1,13 +1,15 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
-  PENDING_SIGNUP_COOKIE,
-  completeBusinessSetup,
+  activateInviteIfPending,
+  storePendingSignup,
   type PendingSignup,
 } from "@/lib/pending-signup";
+import { createCheckoutSessionForUser } from "@/lib/actions/billing";
+import { isPlanId } from "@/lib/plans";
+import { sendEnterpriseLeadEmail } from "@/lib/email";
 
 export type ActionState = { error: string } | undefined;
 
@@ -72,7 +74,7 @@ export async function signUp(
   } catch {
     openDays = [true, true, true, true, true, false, false];
   }
-  const planId = String(formData.get("planId") || "unset");
+  const planIdRaw = String(formData.get("planId") || "");
 
   if (!firstName || !email || !password) {
     return { error: "Fill in your name, email and password." };
@@ -83,14 +85,23 @@ export async function signUp(
   if (!businessName) {
     return { error: "Enter your business name." };
   }
+  if (!isPlanId(planIdRaw)) {
+    return { error: "Choose a plan before creating your account." };
+  }
+  const planId = planIdRaw;
 
   const supabase = await createClient();
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const emailRedirectTo =
+    planId === "enterprise"
+      ? `${appUrl}/auth/callback?next=/signup/enterprise-received`
+      : `${appUrl}/auth/callback`;
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { first_name: firstName },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/auth/callback`,
+      emailRedirectTo,
     },
   });
 
@@ -101,6 +112,19 @@ export async function signUp(
           ? "An account with this email already exists."
           : "Couldn't create your account. Please try again.",
     };
+  }
+
+  if (planId === "enterprise") {
+    // No Stripe price for Enterprise — notify sales instead of checking out.
+    // Sent now (even if email confirmation is still pending) so the team
+    // can follow up right away.
+    const sent = await sendEnterpriseLeadEmail({ firstName, email, businessName, businessType, phone, website });
+    if ("error" in sent) return sent;
+
+    if (!signUpData.session) {
+      redirect("/signup/check-email");
+    }
+    redirect("/signup/enterprise-received");
   }
 
   const pending: PendingSignup = {
@@ -115,35 +139,43 @@ export async function signUp(
     planId,
   };
 
+  // redirect() throws internally, so it must never sit inside this try —
+  // catching that throw here would silently swallow the redirect.
   if (!signUpData.session) {
     // Email confirmation is required, so this request has no session for
-    // the new user — the browser may still be carrying a *different*
-    // account's session cookie. Running create_business_with_owner now
-    // would attach the new business to whoever that cookie belongs to,
-    // not to this signup. Defer it until auth/callback establishes this
-    // user's own session after they click the confirmation link.
-    const cookieStore = await cookies();
-    cookieStore.set(PENDING_SIGNUP_COOKIE, JSON.stringify(pending), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60,
-      path: "/",
-    });
+    // the new user yet. Store the signup payload server-side (not a
+    // cookie — the browser may still be carrying a *different* account's
+    // session, and the eventual Stripe webhook has no cookie access at
+    // all) and pick this back up in auth/callback once they confirm.
+    try {
+      await storePendingSignup(signUpData.user.id, pending);
+    } catch (err) {
+      console.error("[signUp] storePendingSignup failed:", err);
+      return { error: "Couldn't save your signup details. Please try again." };
+    }
     redirect("/signup/check-email");
   }
 
   // Confirmation wasn't required, so signUp() above already gave this
-  // request a real session for the new user — safe to set up now.
-  const setupResult = await completeBusinessSetup(
-    supabase,
-    email,
-    signUpData.user.id,
-    pending,
-  );
-  if (setupResult?.error) return setupResult;
+  // request a real session for the new user.
+  const wasInvited = await activateInviteIfPending(email, signUpData.user.id);
+  if (wasInvited) {
+    redirect("/overview");
+  }
 
-  redirect("/overview");
+  // A fresh business, not an invited staff member — plan-first means no
+  // business gets created until Stripe confirms payment (see the webhook
+  // at app/api/webhooks/stripe/route.ts).
+  try {
+    await storePendingSignup(signUpData.user.id, pending);
+  } catch (err) {
+    console.error("[signUp] storePendingSignup failed:", err);
+    return { error: "Couldn't save your signup details. Please try again." };
+  }
+
+  const checkout = await createCheckoutSessionForUser(signUpData.user.id, email, planId);
+  if ("error" in checkout) return checkout;
+  redirect(checkout.url);
 }
 
 export async function requestPasswordReset(

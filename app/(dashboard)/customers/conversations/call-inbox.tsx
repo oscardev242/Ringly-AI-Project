@@ -54,10 +54,25 @@ function formatDuration(seconds: number | null): string {
 export function CallInbox({ calls }: { calls: CallHistoryItem[] }) {
   const [tab, setTab] = useState<Tab>("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
+  const needle = search.trim().toLowerCase();
   const filtered = calls.filter((c) => {
-    if (tab === "Needs you") return c.outcome === "emergency" || c.outcome === "transferred";
+    if (tab === "Needs you" && c.outcome !== "emergency" && c.outcome !== "transferred") return false;
     if (tab === "Texts" || tab === "Email") return false;
+    if (needle) {
+      const haystack = [
+        c.fromNumber,
+        c.toNumber,
+        c.summary,
+        OUTCOME_LABELS[c.outcome],
+        STATUS_LABELS[c.status],
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(needle)) return false;
+    }
     return true; // "All" and "Calls" — texts/email aren't built yet
   });
 
@@ -67,6 +82,15 @@ export function CallInbox({ calls }: { calls: CallHistoryItem[] }) {
     <section className="card inbox">
       <div className="list">
         <div>
+          <div className="search" style={{ marginBottom: 10 }}>
+            <input
+              type="search"
+              aria-label="Search conversations"
+              placeholder="Search by number or summary"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <div className="tabs" role="group">
             {TABS.map((t) => (
               <button
@@ -85,7 +109,9 @@ export function CallInbox({ calls }: { calls: CallHistoryItem[] }) {
             <p className="empty">
               {tab === "Texts" || tab === "Email"
                 ? "Not built yet — calls only, for now."
-                : "No conversations yet."}
+                : needle
+                  ? "No conversations match that search."
+                  : "No conversations yet."}
             </p>
           ) : (
             filtered.map((c) => (
@@ -126,6 +152,20 @@ export function CallInbox({ calls }: { calls: CallHistoryItem[] }) {
               <p style={{ marginTop: 10 }}>
                 <b>Summary:</b> {selected.summary}
               </p>
+            )}
+            {selected.recordingUrl && (
+              <p style={{ marginTop: 10 }}>
+                <b>Recording:</b>{" "}
+                <audio controls src={selected.recordingUrl} style={{ display: "block", marginTop: 6, width: "100%" }} />
+              </p>
+            )}
+            {selected.transcript && (
+              <div style={{ marginTop: 14 }}>
+                <b>Transcript</b>
+                <p className="sub" style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>
+                  {selected.transcript}
+                </p>
+              </div>
             )}
           </div>
         ) : (

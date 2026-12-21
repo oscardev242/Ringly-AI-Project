@@ -88,10 +88,110 @@ export function transferCallTool(destinationNumber: string): TransferCallTool {
   };
 }
 
+// A webhook-backed custom function (docs.retellai.com/build/single-multi-prompt/custom-function)
+// — Retell's schema name for this general_tools entry is "CustomTool", with
+// type: "custom" (not "custom_function", which is a different, conversation-
+// flow-only shape confirmed against Retell's own OpenAPI spec).
+export type CustomTool = {
+  type: "custom";
+  name: string;
+  description: string;
+  url: string;
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  parameters?: Record<string, unknown>;
+  timeout_ms?: number;
+  speak_during_execution?: boolean;
+  speak_after_execution?: boolean;
+  execution_message_description?: string;
+};
+
+// The AI receptionist's one real-world action: confirm a job booking live
+// on a call. Always attached during provisioning, same reasoning as
+// transferCallTool above — if a business hasn't connected a calendar yet,
+// the webhook just tells the agent to take a message instead of booking, so
+// the tool's presence doesn't depend on that being set up first.
+export function bookAppointmentTool(webhookUrl: string): CustomTool {
+  return {
+    type: "custom",
+    name: "book_appointment",
+    description:
+      "Call this once the caller has agreed on a specific day and time for a job, and you have their name, a callback phone number, the job/service they need, and the address it's at. Only call this after confirming all of that out loud with the caller — don't call it on a guess. If the slot turns out to be unavailable, tell the caller and ask for another time.",
+    url: webhookUrl,
+    method: "POST",
+    parameters: {
+      type: "object",
+      required: ["customer_name", "customer_phone", "service", "location", "date", "time"],
+      properties: {
+        customer_name: { type: "string", description: "The caller's full name." },
+        customer_phone: {
+          type: "string",
+          description: "A callback phone number for the caller, e.g. +1 555 123 4567.",
+        },
+        customer_email: {
+          type: "string",
+          description: "The caller's email address, only if they gave one.",
+        },
+        service: {
+          type: "string",
+          description: "The job or service requested, in a few words, e.g. 'leaking kitchen faucet'.",
+        },
+        location: {
+          type: "string",
+          description: "The street address where the job will take place.",
+        },
+        date: {
+          type: "string",
+          description: "The agreed appointment date, in the business's own timezone, as YYYY-MM-DD.",
+        },
+        time: {
+          type: "string",
+          description: "The agreed appointment start time, in the business's own timezone, as 24-hour HH:MM.",
+        },
+        duration_minutes: {
+          type: "number",
+          description: "How long the job should take, in minutes. Default to 60 if not discussed.",
+        },
+      },
+    },
+    speak_during_execution: true,
+    execution_message_description: "A short, natural line letting the caller know you're booking it in now.",
+    speak_after_execution: true,
+    timeout_ms: 15000,
+  };
+}
+
+// A second, lighter real-world action alongside book_appointment: save a
+// caller's name/email to the Customer Base the moment the AI learns them,
+// independent of whether they ever book a job. Without this, a caller who
+// just asks a question or leaves a message only ever shows up as a bare
+// phone number — this is what lets the AI fill in who that number actually
+// belongs to. Always attached during provisioning, same reasoning as
+// bookAppointmentTool above.
+export function saveCallerDetailsTool(webhookUrl: string): CustomTool {
+  return {
+    type: "custom",
+    name: "save_caller_details",
+    description:
+      "Call this as soon as you learn the caller's name or email address during the call — don't wait until the end of the call, and don't wait for them to book anything. Call it again later in the same call if you learn the other field. Silent — don't mention it to the caller.",
+    url: webhookUrl,
+    method: "POST",
+    parameters: {
+      type: "object",
+      properties: {
+        customer_name: { type: "string", description: "The caller's full name, if they've given it." },
+        customer_email: { type: "string", description: "The caller's email address, if they've given it." },
+      },
+    },
+    speak_during_execution: false,
+    speak_after_execution: false,
+    timeout_ms: 8000,
+  };
+}
+
 export type CreateLlmInput = {
   generalPrompt: string;
   beginMessage: string;
-  generalTools?: TransferCallTool[];
+  generalTools?: (TransferCallTool | CustomTool)[];
 };
 
 export type RetellLlm = { llm_id: string };
@@ -346,6 +446,11 @@ export type RegisterPhoneCallInput = {
   fromNumber: string;
   toNumber: string;
   direction: "inbound" | "outbound";
+  // Per-call values for {{variable}} placeholders in the prompt/tools —
+  // used to tell the agent the business's current local date/time and
+  // timezone fresh at call time (computed when the call starts, not baked
+  // into the agent at provisioning time, which would go stale immediately).
+  retellLlmDynamicVariables?: Record<string, string>;
 };
 
 export type RegisteredCall = { call_id: string; call_status: string };
@@ -362,6 +467,9 @@ export async function registerPhoneCall(input: RegisterPhoneCallInput): Promise<
       from_number: input.fromNumber,
       to_number: input.toNumber,
       direction: input.direction,
+      ...(input.retellLlmDynamicVariables
+        ? { retell_llm_dynamic_variables: input.retellLlmDynamicVariables }
+        : {}),
     }),
   });
 }
@@ -380,10 +488,16 @@ export type WebCall = {
 // this call's access_token; transfer_call has no effect here (Retell's own
 // docs: phone calls only) but everything else about the agent's behavior —
 // greeting, knowledge, escalation language — is the real thing.
-export async function createWebCall(agentId: string): Promise<WebCall> {
+export async function createWebCall(
+  agentId: string,
+  retellLlmDynamicVariables?: Record<string, string>,
+): Promise<WebCall> {
   return retellFetch<WebCall>("/v3/create-web-call", {
     method: "POST",
-    body: JSON.stringify({ agent_id: agentId }),
+    body: JSON.stringify({
+      agent_id: agentId,
+      ...(retellLlmDynamicVariables ? { retell_llm_dynamic_variables: retellLlmDynamicVariables } : {}),
+    }),
   });
 }
 

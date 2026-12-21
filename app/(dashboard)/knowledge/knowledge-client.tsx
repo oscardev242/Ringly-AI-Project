@@ -6,8 +6,10 @@ import {
   askFromDraftKnowledge,
   type ChatMessage,
   type FaqDraft,
+  type KnowledgeDraft,
   type ServiceDraft,
 } from "@/lib/actions/knowledge-assistant";
+import { saveBusinessKnowledge } from "@/lib/actions/business-knowledge";
 
 const HINTS_BY_TYPE: Record<string, string[]> = {
   plumbing: [
@@ -66,28 +68,63 @@ function emptyFaq(): FaqDraft {
 
 export function KnowledgeClient({
   businessName,
-  businessType: initialType,
+  initialDraft,
+  loadError,
+  canEdit,
 }: {
   businessName: string;
-  businessType: string;
+  initialDraft: KnowledgeDraft | null;
+  loadError: string | null;
+  canEdit: boolean;
 }) {
-  const [businessType, setBusinessType] = useState(initialType);
-  const [whatYouDo, setWhatYouDo] = useState("");
-  const [address, setAddress] = useState("");
-  const [suburb, setSuburb] = useState("");
-  const [howToFind, setHowToFind] = useState("");
-  const [areas, setAreas] = useState("");
-  const [services, setServices] = useState<ServiceDraft[]>([emptyService()]);
-  const [booking, setBooking] = useState("");
-  const [payment, setPayment] = useState("");
-  const [newCustomers, setNewCustomers] = useState("");
-  const [refunds, setRefunds] = useState("");
-  const [faqs, setFaqs] = useState<FaqDraft[]>([emptyFaq()]);
+  const [businessType, setBusinessType] = useState(initialDraft?.businessType ?? "other");
+  const [whatYouDo, setWhatYouDo] = useState(initialDraft?.whatYouDo ?? "");
+  const [address, setAddress] = useState(initialDraft?.address ?? "");
+  const [suburb, setSuburb] = useState(initialDraft?.suburb ?? "");
+  const [howToFind, setHowToFind] = useState(initialDraft?.howToFind ?? "");
+  const [areas, setAreas] = useState(initialDraft?.areas ?? "");
+  const [services, setServices] = useState<ServiceDraft[]>(
+    initialDraft?.services.length ? initialDraft.services : [emptyService()],
+  );
+  const [booking, setBooking] = useState(initialDraft?.policies.booking ?? "");
+  const [payment, setPayment] = useState(initialDraft?.policies.payment ?? "");
+  const [newCustomers, setNewCustomers] = useState(initialDraft?.policies.newCustomers ?? "");
+  const [refunds, setRefunds] = useState(initialDraft?.policies.refunds ?? "");
+  const [faqs, setFaqs] = useState<FaqDraft[]>(
+    initialDraft?.faqs.length ? initialDraft.faqs : [emptyFaq()],
+  );
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [isSaving, startSaveTransition] = useTransition();
+
+  function handleSave() {
+    setSaveError(null);
+    setSaved(false);
+    startSaveTransition(async () => {
+      const result = await saveBusinessKnowledge({
+        businessType,
+        whatYouDo,
+        address,
+        suburb,
+        howToFind,
+        areas,
+        services,
+        policies: { booking, payment, newCustomers, refunds },
+        faqs,
+      });
+      if (result && "error" in result) {
+        setSaveError(result.error);
+        return;
+      }
+      setSaved(true);
+    });
+  }
 
   const hints = HINTS_BY_TYPE[businessType] ?? HINTS_BY_TYPE.other;
 
@@ -181,12 +218,29 @@ export function KnowledgeClient({
           </p>
         </div>
         <div className="row" style={{ gap: 12, alignItems: "center" }}>
-          <span className="sub">Preview only — not saved yet</span>
-          <button className="btn" type="button" disabled>
-            Save changes
+          {!canEdit && <span className="sub">Only the business owner can save changes</span>}
+          {canEdit && saved && !isSaving && <span className="sub">Saved</span>}
+          <button
+            className="btn"
+            type="button"
+            disabled={!canEdit || isSaving}
+            onClick={handleSave}
+          >
+            {isSaving ? "Saving…" : "Save changes"}
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <p className="err" role="alert" style={{ marginBottom: 14 }}>
+          {loadError}
+        </p>
+      )}
+      {saveError && (
+        <p className="err" role="alert" style={{ marginBottom: 14 }}>
+          {saveError}
+        </p>
+      )}
 
       <div className="g2 wide">
         <div className="stack">
@@ -443,10 +497,6 @@ export function KnowledgeClient({
             </button>
           </section>
 
-          <p className="sub">
-            Setup here is a preview — saving these facts for real is coming
-            soon.
-          </p>
         </div>
 
         <div className="stack">
@@ -560,9 +610,9 @@ export function KnowledgeClient({
           <section className="card">
             <h2>Keep it safe</h2>
             <p className="sub">
-              Card numbers, passwords, bank details and ID numbers can&apos;t
-              be saved here. Don&apos;t add customer details either — that&apos;s
-              coming to Customers once Ringly can store them.
+              Card numbers, passwords, bank details and ID numbers shouldn&apos;t
+              be saved here. Individual customer details belong on the{" "}
+              Customers page instead.
             </p>
           </section>
         </div>

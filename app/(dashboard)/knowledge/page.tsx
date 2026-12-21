@@ -1,25 +1,24 @@
-import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
+import { getBusinessKnowledge } from "@/lib/actions/business-knowledge";
 import { KnowledgeClient } from "./knowledge-client";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
 
 export default async function KnowledgePage() {
-  const membership = await getCurrentMembership();
+  const [membership, result] = await Promise.all([
+    getCurrentMembership(),
+    getBusinessKnowledge(),
+  ]);
   const businessName = membership?.businessName ?? "Your business";
-
-  const supabase = await createClient();
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("business_type")
-    .eq("id", membership?.businessId ?? "")
-    .maybeSingle();
+  const loadError = "error" in result ? result.error : null;
 
   return (
     <KnowledgeClient
       businessName={businessName}
-      businessType={business?.business_type ?? "other"}
+      initialDraft={"error" in result ? null : result}
+      loadError={loadError}
+      canEdit={membership?.role === "owner"}
     />
   );
 }

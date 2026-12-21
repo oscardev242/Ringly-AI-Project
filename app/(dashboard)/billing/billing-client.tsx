@@ -1,0 +1,434 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  changePlan,
+  cancelSubscription,
+  resumeSubscription,
+  createBillingPortalSession,
+  deleteBusinessAccount,
+  type BillingOverview,
+} from "@/lib/actions/billing";
+import { PLANS, type PaidPlanId } from "@/lib/plans";
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatMoney(amount: number): string {
+  return `$${amount.toLocaleString()}`;
+}
+
+const STATUS_DISPLAY: Record<string, { label: string; tone: "ok" | "bad" | "off" }> = {
+  trialing: { label: "Free trial", tone: "ok" },
+  active: { label: "Active", tone: "ok" },
+  past_due: { label: "Payment past due", tone: "bad" },
+  unpaid: { label: "Unpaid", tone: "bad" },
+  incomplete: { label: "Incomplete", tone: "bad" },
+  incomplete_expired: { label: "Incomplete", tone: "bad" },
+  canceled: { label: "Canceled", tone: "off" },
+  paused: { label: "Paused", tone: "off" },
+};
+
+export function BillingClient({ overview }: { overview: BillingOverview }) {
+  const {
+    isOwner,
+    planId,
+    subscriptionStatus,
+    cancelAtPeriodEnd,
+    currentPeriodEnd,
+    trialEnd,
+    hasPaymentMethod,
+    usageMinutes,
+    availablePlans,
+  } = overview;
+
+  const router = useRouter();
+  const plan = PLANS.find((p) => p.id === planId);
+  const status = STATUS_DISPLAY[subscriptionStatus] ?? { label: subscriptionStatus, tone: "off" as const };
+  const includedMinutes = plan?.includedMinutes ?? null;
+  const usagePct = includedMinutes ? Math.min(100, Math.round((usageMinutes / includedMinutes) * 100)) : 0;
+  const remainingMinutes = includedMinutes !== null ? Math.max(0, includedMinutes - usageMinutes) : null;
+
+  const [portalPending, setPortalPending] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
+
+  async function openPortal() {
+    setPortalError(null);
+    setPortalPending(true);
+    const result = await createBillingPortalSession();
+    setPortalPending(false);
+    if ("error" in result) {
+      setPortalError(result.error);
+      return;
+    }
+    window.location.href = result.url;
+  }
+
+  // ---- Change plan ----
+  const [targetPlanId, setTargetPlanId] = useState<PaidPlanId | null>(null);
+  const [changePending, setChangePending] = useState(false);
+  const [changeError, setChangeError] = useState<string | null>(null);
+  const changeDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = changeDialogRef.current;
+    if (!dialog) return;
+    if (targetPlanId && !dialog.open) {
+      setChangeError(null);
+      dialog.showModal();
+    } else if (!targetPlanId && dialog.open) {
+      dialog.close();
+    }
+  }, [targetPlanId]);
+
+  async function confirmChangePlan() {
+    if (!targetPlanId) return;
+    setChangePending(true);
+    const result = await changePlan(targetPlanId);
+    setChangePending(false);
+    if ("error" in result) {
+      setChangeError(result.error);
+      return;
+    }
+    setTargetPlanId(null);
+    window.location.reload();
+  }
+
+  const targetPlan = availablePlans.find((p) => p.id === targetPlanId);
+
+  // ---- Cancel / resume ----
+  const [showCancel, setShowCancel] = useState(false);
+  const [cancelPending, setCancelPending] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [resumePending, setResumePending] = useState(false);
+  const cancelDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = cancelDialogRef.current;
+    if (!dialog) return;
+    if (showCancel && !dialog.open) {
+      setCancelError(null);
+      dialog.showModal();
+    } else if (!showCancel && dialog.open) {
+      dialog.close();
+    }
+  }, [showCancel]);
+
+  async function confirmCancel() {
+    setCancelPending(true);
+    const result = await cancelSubscription();
+    setCancelPending(false);
+    if ("error" in result) {
+      setCancelError(result.error);
+      return;
+    }
+    setShowCancel(false);
+    window.location.reload();
+  }
+
+  async function handleResume() {
+    setResumePending(true);
+    const result = await resumeSubscription();
+    setResumePending(false);
+    if ("error" in result) {
+      setCancelError(result.error);
+      return;
+    }
+    window.location.reload();
+  }
+
+  // ---- Delete account ----
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
+    if (!dialog) return;
+    if (showDelete && !dialog.open) {
+      setDeleteError(null);
+      setDeleteConfirmText("");
+      dialog.showModal();
+    } else if (!showDelete && dialog.open) {
+      dialog.close();
+    }
+  }, [showDelete]);
+
+  async function confirmDelete() {
+    setDeletePending(true);
+    const result = await deleteBusinessAccount(deleteConfirmText);
+    setDeletePending(false);
+    if ("error" in result) {
+      setDeleteError(result.error);
+      return;
+    }
+    router.push("/login");
+  }
+
+  return (
+    <>
+      <div className="g2 wide">
+        <div className="stack">
+          <section className="card">
+            <div className="split">
+              <div>
+                <h2>
+                  {plan?.name ?? planId} plan{plan?.monthlyPrice != null ? ` · ${formatMoney(plan.monthlyPrice)}/mo` : ""}
+                </h2>
+                <p className="sub" style={{ marginTop: 6 }}>
+                  {subscriptionStatus === "trialing" && trialEnd
+                    ? `Your free trial ends ${formatDate(trialEnd)}.`
+                    : cancelAtPeriodEnd
+                      ? `Your subscription ends ${formatDate(currentPeriodEnd)}.`
+                      : currentPeriodEnd
+                        ? `Renews ${formatDate(currentPeriodEnd)}.`
+                        : null}
+                </p>
+              </div>
+              <span className={`chip ${status.tone}`}>{status.label}</span>
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>Usage this period</h2>
+            {includedMinutes !== null ? (
+              <>
+                <div className="split" style={{ marginTop: 14 }}>
+                  <span className="sub">
+                    <span className="num">{usageMinutes.toLocaleString()}</span> of{" "}
+                    <span className="num">{includedMinutes.toLocaleString()}</span> minutes used
+                  </span>
+                  <span className="sub num">{remainingMinutes?.toLocaleString()} left</span>
+                </div>
+                <div className="meter" style={{ marginTop: 10 }}>
+                  <i style={{ width: `${usagePct}%` }} />
+                </div>
+              </>
+            ) : (
+              <p className="sub" style={{ marginTop: 14 }}>
+                <span className="num">{usageMinutes.toLocaleString()}</span> minutes used — custom plan, no fixed
+                monthly cap.
+              </p>
+            )}
+          </section>
+
+          <section className="card">
+            <h2>Change plan</h2>
+            <div className="g3" style={{ marginTop: 14 }}>
+              {availablePlans.map((p) => {
+                const isCurrent = p.id === planId;
+                return (
+                  <div key={p.id} className="card" style={{ padding: 16 }}>
+                    <h2 style={{ fontSize: 18 }}>{p.name}</h2>
+                    <p className="sub" style={{ marginTop: 4 }}>
+                      {p.monthlyPrice != null ? `${formatMoney(p.monthlyPrice)}/mo` : "Custom"}
+                    </p>
+                    <p className="sub" style={{ marginTop: 4 }}>
+                      {p.includedMinutes?.toLocaleString()} minutes
+                    </p>
+                    <button
+                      className={`btn ${isCurrent ? "soft" : ""}`}
+                      type="button"
+                      disabled={isCurrent || !isOwner}
+                      onClick={() => setTargetPlanId(p.id as PaidPlanId)}
+                      style={{ marginTop: 14, width: "100%" }}
+                    >
+                      {isCurrent ? "Current plan" : `Switch to ${p.name}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {!isOwner && (
+              <p className="sub" style={{ marginTop: 14 }}>
+                Only the business owner can change the plan.
+              </p>
+            )}
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="card">
+            <h2>Billing</h2>
+            <p className="sub" style={{ marginTop: 6 }}>
+              {hasPaymentMethod ? "Payment method on file." : "No payment method on file yet."}
+            </p>
+            <button
+              className="btn"
+              type="button"
+              onClick={openPortal}
+              disabled={portalPending || !isOwner}
+              style={{ marginTop: 14, width: "100%" }}
+            >
+              {portalPending ? "Opening…" : "Manage payment methods and invoices"}
+            </button>
+            {portalError && (
+              <p className="err" role="alert">
+                {portalError}
+              </p>
+            )}
+            {!isOwner && (
+              <p className="sub" style={{ marginTop: 10 }}>
+                Only the business owner can manage billing.
+              </p>
+            )}
+          </section>
+
+          <section className="card">
+            <h2>Subscription</h2>
+            {cancelAtPeriodEnd ? (
+              <>
+                <p className="sub" style={{ marginTop: 6 }}>
+                  Your subscription is set to end on {formatDate(currentPeriodEnd)}. You&apos;ll keep access until
+                  then.
+                </p>
+                <button
+                  className="btn soft"
+                  type="button"
+                  onClick={handleResume}
+                  disabled={resumePending || !isOwner}
+                  style={{ marginTop: 14, width: "100%" }}
+                >
+                  {resumePending ? "Resuming…" : "Resume subscription"}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="sub" style={{ marginTop: 6 }}>
+                  Cancel any time. You&apos;ll keep access until the end of your current billing period.
+                </p>
+                <button
+                  className="btn soft"
+                  type="button"
+                  onClick={() => setShowCancel(true)}
+                  disabled={!isOwner}
+                  style={{ marginTop: 14, width: "100%" }}
+                >
+                  Cancel subscription
+                </button>
+              </>
+            )}
+          </section>
+
+          <section className="card">
+            <h2>Delete account</h2>
+            <p className="sub" style={{ marginTop: 6 }}>
+              Permanently deletes this business, its subscription, phone number, AI receptionist and all data. This
+              can&apos;t be undone.
+            </p>
+            <button
+              className="btn danger soft"
+              type="button"
+              onClick={() => setShowDelete(true)}
+              disabled={!isOwner}
+              style={{ marginTop: 14, width: "100%" }}
+            >
+              Delete account
+            </button>
+            {!isOwner && (
+              <p className="sub" style={{ marginTop: 10 }}>
+                Only the business owner can delete this account.
+              </p>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* Change plan confirmation */}
+      <dialog ref={changeDialogRef} onClose={() => setTargetPlanId(null)} aria-label="Confirm plan change">
+        <h2>Switch to {targetPlan?.name}?</h2>
+        <p className="sub" style={{ marginTop: 10 }}>
+          You&apos;ll move from {plan?.name} ({plan?.monthlyPrice != null ? formatMoney(plan.monthlyPrice) : "—"}/mo)
+          to {targetPlan?.name} ({targetPlan?.monthlyPrice != null ? formatMoney(targetPlan.monthlyPrice) : "—"}/mo).
+          Stripe will charge or credit you a prorated amount immediately.
+        </p>
+        {changeError && (
+          <p className="err" role="alert">
+            {changeError}
+          </p>
+        )}
+        <div className="row end" style={{ marginTop: 18 }}>
+          <button
+            type="button"
+            className="btn soft"
+            onClick={() => setTargetPlanId(null)}
+            disabled={changePending}
+          >
+            Cancel
+          </button>
+          <button className="btn" type="button" onClick={confirmChangePlan} disabled={changePending}>
+            {changePending ? "Switching…" : "Confirm switch"}
+          </button>
+        </div>
+      </dialog>
+
+      {/* Cancel confirmation */}
+      <dialog ref={cancelDialogRef} onClose={() => setShowCancel(false)} aria-label="Confirm cancellation">
+        <h2>Cancel your subscription?</h2>
+        <p className="sub" style={{ marginTop: 10 }}>
+          You&apos;ll keep full access until {formatDate(currentPeriodEnd)}. After that, your business and its data
+          stay in place but Ringly will stop answering calls until you resubscribe.
+        </p>
+        {cancelError && (
+          <p className="err" role="alert">
+            {cancelError}
+          </p>
+        )}
+        <div className="row end" style={{ marginTop: 18 }}>
+          <button type="button" className="btn soft" onClick={() => setShowCancel(false)} disabled={cancelPending}>
+            Keep subscription
+          </button>
+          <button className="btn soft danger" type="button" onClick={confirmCancel} disabled={cancelPending}>
+            {cancelPending ? "Canceling…" : "Cancel subscription"}
+          </button>
+        </div>
+      </dialog>
+
+      {/* Delete account confirmation */}
+      <dialog ref={deleteDialogRef} onClose={() => setShowDelete(false)} aria-label="Confirm account deletion">
+        <h2>Delete {overview.businessName}?</h2>
+        <p className="sub" style={{ marginTop: 10 }}>
+          This immediately cancels your Stripe subscription, releases your phone number, removes your AI
+          receptionist, and permanently deletes every record for this business — calls, customers, knowledge,
+          appointments and your own account. This can&apos;t be undone.
+        </p>
+        <label className="field">
+          <span>Type &quot;{overview.businessName}&quot; to confirm</span>
+          <input
+            type="text"
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            autoComplete="off"
+          />
+        </label>
+        {deleteError && (
+          <p className="err" role="alert">
+            {deleteError}
+          </p>
+        )}
+        <div className="row end" style={{ marginTop: 18 }}>
+          <button type="button" className="btn soft" onClick={() => setShowDelete(false)} disabled={deletePending}>
+            Keep account
+          </button>
+          <button
+            className="btn soft danger"
+            type="button"
+            onClick={confirmDelete}
+            disabled={deletePending || deleteConfirmText.trim() !== overview.businessName.trim()}
+          >
+            {deletePending ? "Deleting…" : "Permanently delete"}
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}

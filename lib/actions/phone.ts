@@ -13,9 +13,13 @@ import {
   listVoices,
   createWebCall,
   transferCallTool,
+  bookAppointmentTool,
+  saveCallerDetailsTool,
   type TransferCallTool,
+  type CustomTool,
   type RetellVoice,
 } from "@/lib/retell";
+import { formatNowInTimeZone } from "@/lib/timezone";
 import {
   searchAvailableUsNumbers,
   purchasePhoneNumber,
@@ -112,9 +116,13 @@ export async function provisionRetellAgent(): Promise<ActionState> {
   if (!business) return { error: "Couldn't load this business's profile." };
 
   const transferNumber = toE164UsNumber((business as BusinessRow).phone);
-  const generalTools: TransferCallTool[] = transferNumber
-    ? [transferCallTool(transferNumber)]
-    : [];
+  const bookingWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/book-appointment`;
+  const callerDetailsWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/save-caller-details`;
+  const generalTools: (TransferCallTool | CustomTool)[] = [
+    ...(transferNumber ? [transferCallTool(transferNumber)] : []),
+    bookAppointmentTool(bookingWebhookUrl),
+    saveCallerDetailsTool(callerDetailsWebhookUrl),
+  ];
   const prompt = buildAgentPrompt(business as BusinessRow, technicians ?? [], Boolean(transferNumber));
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
 
@@ -412,6 +420,8 @@ export type CallHistoryItem = {
   status: string;
   outcome: string;
   summary: string | null;
+  transcript: string | null;
+  recordingUrl: string | null;
   startedAt: string | null;
   endedAt: string | null;
   durationSeconds: number | null;
@@ -427,7 +437,7 @@ export async function getCallHistory(
   const { data, error } = await supabase
     .from("calls")
     .select(
-      "id, direction, from_number, to_number, status, outcome, summary, started_at, ended_at, duration_seconds",
+      "id, direction, from_number, to_number, status, outcome, summary, transcript, recording_url, started_at, ended_at, duration_seconds",
     )
     .eq("business_id", membership.businessId)
     .order("created_at", { ascending: false })
@@ -446,6 +456,8 @@ export async function getCallHistory(
     status: c.status,
     outcome: c.outcome,
     summary: c.summary,
+    transcript: c.transcript,
+    recordingUrl: c.recording_url,
     startedAt: c.started_at,
     endedAt: c.ended_at,
     durationSeconds: c.duration_seconds,
@@ -465,20 +477,28 @@ export async function startWebCallTest(): Promise<
   if (!membership) return { error: "Not signed in." };
 
   const supabase = await createClient();
-  const { data: agent } = await supabase
-    .from("retell_agents")
-    .select("retell_agent_id, status")
-    .eq("business_id", membership.businessId)
-    .order("assigned_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [{ data: agent }, { data: business }] = await Promise.all([
+    supabase
+      .from("retell_agents")
+      .select("retell_agent_id, status")
+      .eq("business_id", membership.businessId)
+      .order("assigned_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase.from("businesses").select("timezone").eq("id", membership.businessId).maybeSingle(),
+  ]);
 
   if (!agent || agent.status !== "active" || !agent.retell_agent_id) {
     return { error: "Set up the AI receptionist first." };
   }
 
+  const timeZone = business?.timezone || "UTC";
+
   try {
-    const call = await createWebCall(agent.retell_agent_id);
+    const call = await createWebCall(agent.retell_agent_id, {
+      current_datetime: formatNowInTimeZone(timeZone),
+      business_timezone: timeZone,
+    });
     return { callId: call.call_id, accessToken: call.access_token };
   } catch (err) {
     console.error("[startWebCallTest] createWebCall failed:", err);

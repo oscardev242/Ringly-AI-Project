@@ -75,6 +75,7 @@ export default async function AnalyticsPage({
   const rangeDays: AnalyticsRangeDays = range === "30" ? 30 : range === "90" ? 90 : 7;
 
   const result = await getAnalytics(rangeDays);
+  const loadError = "error" in result ? result.error : null;
   const data = "error" in result ? null : result;
   const max = data ? Math.max(1, ...data.conversations.bars.map((b) => b.count)) : 1;
 
@@ -94,6 +95,12 @@ export default async function AnalyticsPage({
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <p className="err" role="alert" style={{ marginBottom: 12 }}>
+          {loadError}
+        </p>
+      )}
 
       <div className="stack">
         <div className="g2 wide">

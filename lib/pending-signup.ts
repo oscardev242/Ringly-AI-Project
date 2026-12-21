@@ -1,8 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { createClient } from "@/lib/supabase/server";
-
-export const PENDING_SIGNUP_COOKIE = "ringly_pending_signup";
+import type { PlanId } from "@/lib/plans";
 
 export type PendingSignup = {
   businessName: string;
@@ -13,22 +11,16 @@ export type PendingSignup = {
   openDays: boolean[];
   opensAt: string;
   closesAt: string;
-  planId: string;
+  planId: PlanId;
 };
 
-type SessionClient = Awaited<ReturnType<typeof createClient>>;
-
-// Runs only once this user has a real session of their own (after sign-in,
-// or after they confirm their email in auth/callback) — never right after
-// signUp() itself, since an unconfirmed signup has no session yet and would
-// otherwise run as whatever account the browser still happens to be signed
-// in as. See auth/callback/route.ts and lib/actions/auth.ts.
-export async function completeBusinessSetup(
-  supabase: SessionClient,
+// Activates this email's invited-staff membership, if one is pending, and
+// reports whether it did — callers use this to skip the paid-plan/Stripe
+// path entirely for staff joining a business someone else already pays for.
+export async function activateInviteIfPending(
   email: string,
   userId: string,
-  pending: PendingSignup,
-): Promise<{ error: string } | undefined> {
+): Promise<boolean> {
   const admin = createAdminClient();
   const { data: pendingInvite } = await admin
     .from("business_members")
@@ -37,17 +29,75 @@ export async function completeBusinessSetup(
     .eq("status", "invited")
     .maybeSingle();
 
-  if (pendingInvite) {
-    await admin
-      .from("business_members")
-      .update({ user_id: userId, status: "active" })
-      .eq("id", pendingInvite.id);
-    return undefined;
-  }
+  if (!pendingInvite) return false;
 
-  const { data: newBusinessId, error: rpcError } = await supabase.rpc(
-    "create_business_with_owner",
+  await admin
+    .from("business_members")
+    .update({ user_id: userId, status: "active" })
+    .eq("id", pendingInvite.id);
+  return true;
+}
+
+// Stores the signup payload server-side (not just the short-lived cookie),
+// since the Stripe webhook that eventually provisions the business has no
+// cookie access — it only has the Supabase Auth user id.
+export async function storePendingSignup(userId: string, pending: PendingSignup) {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("pending_signups")
+    .upsert({ user_id: userId, payload: pending });
+  if (error) {
+    console.error("[storePendingSignup] upsert failed:", error);
+    throw new Error("Couldn't save your signup details. Please try again.");
+  }
+}
+
+export async function getPendingSignup(userId: string): Promise<PendingSignup | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("pending_signups")
+    .select("payload")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    console.error("[getPendingSignup] query failed:", error);
+    throw new Error("Couldn't load your signup details.");
+  }
+  return (data?.payload as PendingSignup | undefined) ?? null;
+}
+
+export async function deletePendingSignup(userId: string) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("pending_signups").delete().eq("user_id", userId);
+  if (error) {
+    console.error("[deletePendingSignup] delete failed:", error);
+  }
+}
+
+// Provisions a brand-new business for userId once Stripe confirms payment.
+// Runs with the service-role client — a webhook has no user session, so this
+// calls the explicit-owner RPC variant rather than create_business_with_owner.
+export async function provisionBusinessForUser(
+  userId: string,
+  pending: PendingSignup,
+  stripeIds: { customerId: string; subscriptionId: string },
+): Promise<{ error: string } | { businessId: string }> {
+  const admin = createAdminClient();
+
+  // Idempotency: Stripe can redeliver the same webhook event more than
+  // once — don't create a second business for a user who already has one.
+  const { data: existingMembership } = await admin
+    .from("business_members")
+    .select("business_id")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (existingMembership) return { businessId: existingMembership.business_id };
+
+  const { data: newBusinessId, error } = await admin.rpc(
+    "create_business_with_owner_for_user",
     {
+      owner_user_id: userId,
       business_name: pending.businessName,
       business_type_in: pending.businessType,
       phone_in: pending.phone,
@@ -56,24 +106,21 @@ export async function completeBusinessSetup(
       open_days_in: pending.openDays,
       opens_at_in: pending.opensAt,
       closes_at_in: pending.closesAt,
+      plan_id_in: pending.planId,
+      stripe_customer_id_in: stripeIds.customerId,
+      stripe_subscription_id_in: stripeIds.subscriptionId,
     },
   );
 
-  if (rpcError) {
-    console.error("[completeBusinessSetup] create_business_with_owner RPC error:", {
-      code: rpcError.code,
-      message: rpcError.message,
-      hint: rpcError.hint,
+  if (error || !newBusinessId) {
+    console.error("[provisionBusinessForUser] create_business_with_owner_for_user RPC error:", {
+      code: error?.code,
+      message: error?.message,
+      hint: error?.hint,
     });
-    return { error: "Account created, but setting up your business failed. Contact support." };
+    return { error: "Failed to provision business after payment." };
   }
 
-  // Plan is a separate update for now (not an RPC param) since it will be
-  // superseded by real Stripe-driven plan selection in Phase 5.
-  await supabase
-    .from("businesses")
-    .update({ plan_id: pending.planId })
-    .eq("id", newBusinessId);
-
-  return undefined;
+  await deletePendingSignup(userId);
+  return { businessId: newBusinessId as string };
 }

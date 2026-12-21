@@ -49,8 +49,7 @@ export default async function CalendarPage({
         <>
           <h1>Schedule</h1>
           <p className="sub">
-            Nothing booked this week yet — appointments Ringly or your team
-            book will show up here.
+            Appointments Ringly or your team book show up here.
           </p>
           {calendar_connected && (
             <p className="sub" style={{ color: "var(--green)" }}>

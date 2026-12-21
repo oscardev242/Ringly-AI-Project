@@ -243,6 +243,7 @@ export function CalendarGrid({
           ))}
         </div>
       </div>
+      {loading && !loadError && <p className="empty">Loading your schedule…</p>}
       {loadError && (
         <p className="err" role="alert">
           {loadError}

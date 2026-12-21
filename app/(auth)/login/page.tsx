@@ -90,7 +90,7 @@ export default function LoginPage() {
               <button className="btn">Sign in</button>
             </form>
             <p className="switch">
-              New to Ringly? <Link href="/signup">Create an account</Link>
+              New to Ringly? <Link href="/#pricing">See plans</Link>
             </p>
           </div>
         )}

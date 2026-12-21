@@ -1,0 +1,404 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  listCustomers,
+  createCustomer,
+  updateCustomer,
+  deleteCustomer,
+  getCustomerCallHistory,
+  getCustomerBookings,
+  type CustomerRow,
+  type CustomerCallRow,
+  type CustomerBookingRow,
+  type CustomerInput,
+} from "@/lib/actions/customers";
+
+const STATUS_LABELS: Record<string, string> = {
+  lead: "Lead",
+  active: "Active",
+  past: "Past customer",
+};
+
+function formatPhoneNumber(e164: string | null): string {
+  if (!e164) return "—";
+  const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
+  if (!match) return e164;
+  return `(${match[1]}) ${match[2]}-${match[3]}`;
+}
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "Never";
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function emptyInput(): CustomerInput {
+  return { name: "", phone: "", email: "", status: "lead", notes: "" };
+}
+
+export function CustomersClient({
+  initialCustomers,
+  canManage,
+}: {
+  initialCustomers: CustomerRow[];
+  canManage: boolean;
+}) {
+  const [customers, setCustomers] = useState(initialCustomers);
+  const [search, setSearch] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<CustomerRow | null>(null);
+  const [form, setForm] = useState<CustomerInput>(emptyInput());
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailCalls, setDetailCalls] = useState<CustomerCallRow[] | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailBookings, setDetailBookings] = useState<CustomerBookingRow[] | null>(null);
+  const [detailBookingsError, setDetailBookingsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (dialogOpen && !dialog.open) dialog.showModal();
+    else if (!dialogOpen && dialog.open) dialog.close();
+  }, [dialogOpen]);
+
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      startTransition(async () => {
+        const result = await listCustomers(search);
+        if ("error" in result) {
+          setLoadError(result.error);
+          return;
+        }
+        setLoadError(null);
+        setCustomers(result);
+      });
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [search]);
+
+  function openAdd() {
+    setEditing(null);
+    setForm(emptyInput());
+    setFormError(null);
+    setDialogOpen(true);
+  }
+
+  function openEdit(c: CustomerRow) {
+    setEditing(c);
+    setForm({
+      name: c.name ?? "",
+      phone: c.phone ?? "",
+      email: c.email ?? "",
+      status: c.status,
+      notes: c.notes ?? "",
+    });
+    setFormError(null);
+    setDialogOpen(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setSaving(true);
+    const result = editing
+      ? await updateCustomer(editing.id, form)
+      : await createCustomer(form);
+    setSaving(false);
+
+    if (result && "error" in result) {
+      setFormError(result.error);
+      return;
+    }
+    setDialogOpen(false);
+    startTransition(async () => {
+      const refreshed = await listCustomers(search);
+      if (!("error" in refreshed)) setCustomers(refreshed);
+    });
+  }
+
+  async function handleDelete(id: string) {
+    const result = await deleteCustomer(id);
+    if (result && "error" in result) {
+      setLoadError(result.error);
+      return;
+    }
+    if (detailId === id) setDetailId(null);
+    startTransition(async () => {
+      const refreshed = await listCustomers(search);
+      if (!("error" in refreshed)) setCustomers(refreshed);
+    });
+  }
+
+  function openDetail(id: string) {
+    setDetailId(id);
+    setDetailCalls(null);
+    setDetailError(null);
+    setDetailBookings(null);
+    setDetailBookingsError(null);
+    startTransition(async () => {
+      const [calls, bookings] = await Promise.all([getCustomerCallHistory(id), getCustomerBookings(id)]);
+      if ("error" in calls) {
+        setDetailError(calls.error);
+      } else {
+        setDetailCalls(calls);
+      }
+      if ("error" in bookings) {
+        setDetailBookingsError(bookings.error);
+      } else {
+        setDetailBookings(bookings);
+      }
+    });
+  }
+
+  const detailCustomer = customers.find((c) => c.id === detailId) ?? null;
+
+  return (
+    <>
+      <section className="card">
+        <div className="row" style={{ marginBottom: 8, justifyContent: "space-between" }}>
+          <div className="search">
+            <input
+              type="search"
+              aria-label="Search customers"
+              placeholder="Search by name, number or email"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          {canManage && (
+            <button type="button" className="btn" onClick={openAdd}>
+              Add customer
+            </button>
+          )}
+        </div>
+        {loadError && (
+          <p className="err" role="alert">
+            {loadError}
+          </p>
+        )}
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Contact</th>
+                <th>Last heard from</th>
+                <th>Messages</th>
+                <th>Bookings</th>
+                {canManage && <th />}
+              </tr>
+            </thead>
+            <tbody>
+              {customers.length === 0 ? (
+                <tr>
+                  <td colSpan={canManage ? 7 : 6}>
+                    {isPending
+                      ? "Searching…"
+                      : search
+                        ? "No customers match that search."
+                        : "No customers yet. Add one, or they'll show up here the first time Ringly takes a call, text or email."}
+                  </td>
+                </tr>
+              ) : (
+                customers.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <button type="button" className="link" onClick={() => openDetail(c.id)}>
+                        {c.name || "Unnamed"}
+                      </button>
+                    </td>
+                    <td>{STATUS_LABELS[c.status] ?? c.status}</td>
+                    <td>
+                      {formatPhoneNumber(c.phone)}
+                      {c.email ? ` · ${c.email}` : ""}
+                    </td>
+                    <td>{formatDate(c.lastHeardFrom)}</td>
+                    <td>{c.messageCount}</td>
+                    <td>{c.bookingCount > 0 ? c.bookingCount : "—"}</td>
+                    {canManage && (
+                      <td>
+                        <button type="button" className="link" onClick={() => openEdit(c)}>
+                          Edit
+                        </button>{" "}
+                        ·{" "}
+                        <button type="button" className="link" onClick={() => handleDelete(c.id)}>
+                          Remove
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {detailCustomer && (
+        <section className="card" style={{ marginTop: 18 }}>
+          <div className="split">
+            <div>
+              <h2>{detailCustomer.name || "Unnamed"}</h2>
+              <p className="sub" style={{ margin: 0 }}>
+                {formatPhoneNumber(detailCustomer.phone)}
+                {detailCustomer.email ? ` · ${detailCustomer.email}` : ""}
+                {" · "}
+                {STATUS_LABELS[detailCustomer.status] ?? detailCustomer.status}
+              </p>
+            </div>
+            <button type="button" className="link" onClick={() => setDetailId(null)}>
+              Close
+            </button>
+          </div>
+          {detailCustomer.notes && <p style={{ marginTop: 8 }}>{detailCustomer.notes}</p>}
+
+          <h3 style={{ marginTop: 18 }}>Bookings</h3>
+          {detailBookingsError && (
+            <p className="err" role="alert">
+              {detailBookingsError}
+            </p>
+          )}
+          {!detailBookingsError && detailBookings === null && <p className="empty">Loading…</p>}
+          {!detailBookingsError && detailBookings && detailBookings.length === 0 && (
+            <p className="empty">No bookings for this customer yet.</p>
+          )}
+          {!detailBookingsError && detailBookings && detailBookings.length > 0 && (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Job</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Booked by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailBookings.map((booking) => (
+                    <tr key={booking.id}>
+                      <td>{formatDate(booking.startsAt)}</td>
+                      <td>{booking.service ?? "—"}</td>
+                      <td>{booking.location ?? "—"}</td>
+                      <td>{booking.status === "cancelled" ? "Cancelled" : "Confirmed"}</td>
+                      <td>{booking.bookedBy === "ringly" ? "AI receptionist" : "Staff"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <h3 style={{ marginTop: 18 }}>Conversation history</h3>
+          {detailError && (
+            <p className="err" role="alert">
+              {detailError}
+            </p>
+          )}
+          {!detailError && detailCalls === null && <p className="empty">Loading…</p>}
+          {!detailError && detailCalls && detailCalls.length === 0 && (
+            <p className="empty">No calls from this number yet.</p>
+          )}
+          {!detailError && detailCalls && detailCalls.length > 0 && (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Direction</th>
+                    <th>Status</th>
+                    <th>Outcome</th>
+                    <th>Summary</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailCalls.map((call) => (
+                    <tr key={call.id}>
+                      <td>{formatDate(call.startedAt ?? call.createdAt)}</td>
+                      <td>{call.direction}</td>
+                      <td>{call.status}</td>
+                      <td>{call.outcome}</td>
+                      <td>{call.summary ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      <dialog ref={dialogRef} onClose={() => setDialogOpen(false)} aria-label={editing ? "Edit customer" : "Add customer"}>
+        <form onSubmit={handleSubmit}>
+          <h2>{editing ? "Edit customer" : "Add customer"}</h2>
+          <label className="field">
+            <span>Name</span>
+            <input
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              required
+              autoFocus
+            />
+          </label>
+          <label className="field">
+            <span>Phone</span>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              placeholder="+15551234567"
+            />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+            />
+          </label>
+          <label className="field">
+            <span>Status</span>
+            <select
+              value={form.status}
+              onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as CustomerInput["status"] }))}
+            >
+              <option value="lead">Lead</option>
+              <option value="active">Active</option>
+              <option value="past">Past customer</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Notes</span>
+            <textarea
+              rows={2}
+              value={form.notes}
+              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+            />
+          </label>
+          {formError && (
+            <p className="err" role="alert">
+              {formError}
+            </p>
+          )}
+          <div className="row end">
+            <button type="button" className="btn soft" onClick={() => setDialogOpen(false)} disabled={saving}>
+              Cancel
+            </button>
+            <button className="btn" type="submit" disabled={saving}>
+              {saving ? "Saving…" : editing ? "Save changes" : "Add customer"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
