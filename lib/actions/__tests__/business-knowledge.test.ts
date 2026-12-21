@@ -17,6 +17,7 @@ function makeSupabaseMock(results: MockResult[]) {
     builder.upsert = vi.fn(chain);
     builder.select = vi.fn(chain);
     builder.eq = vi.fn(chain);
+    builder.order = vi.fn(chain);
     builder.maybeSingle = vi.fn(() => Promise.resolve(result));
     builder.then = (resolve: (v: MockResult) => void, reject?: (e: unknown) => void) =>
       Promise.resolve(result).then(resolve, reject);
@@ -94,6 +95,7 @@ describe("saveBusinessKnowledge", () => {
     const supabase = makeSupabaseMock([
       { data: null, error: null }, // upsert
       { data: [], error: null }, // retell_agents select
+      { data: [], error: null }, // knowledge_entries select
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
 
@@ -117,6 +119,7 @@ describe("saveBusinessKnowledge", () => {
         ],
         error: null,
       },
+      { data: [], error: null }, // knowledge_entries select
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.updateBuilderAgent.mockResolvedValue(undefined);
@@ -136,8 +139,9 @@ describe("saveBusinessKnowledge", () => {
     const mocks = await setup();
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
     const supabase = makeSupabaseMock([
-      { data: null, error: null },
+      { data: null, error: null }, // upsert
       { data: [{ id: "agent-1", config: { kind: "builder" } }], error: null },
+      { data: [], error: null }, // knowledge_entries select
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.updateBuilderAgent.mockResolvedValue({ error: "Retell is down" });

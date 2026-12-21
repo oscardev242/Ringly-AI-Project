@@ -33,6 +33,13 @@ const NAV: [string, string, React.ReactNode][] = [
     </svg>,
   ],
   [
+    "/automations",
+    "Automations",
+    <svg key="automations" viewBox="0 0 24 24">
+      <path d="M13 2 4 14h6l-1 8 9-12h-6z" />
+    </svg>,
+  ],
+  [
     "/customers",
     "Customer Base",
     <svg key="customers" viewBox="0 0 24 24">

@@ -3,10 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
-import { updateBuilderAgent } from "@/lib/actions/agents";
-import type { AgentBuilderConfig } from "@/lib/retell-agent-config";
 import type { ServiceDraft, FaqDraft, KnowledgeDraft } from "@/lib/actions/knowledge-assistant";
-import { knowledgeDraftToPromptText, findUnsafeField } from "@/lib/knowledge-text";
+import { syncKnowledgeToBuilderAgents, findUnsafeField } from "@/lib/knowledge-text";
 
 export type ActionState = { error: string } | { success: true } | undefined;
 
@@ -108,25 +106,9 @@ export async function saveBusinessKnowledge(draft: KnowledgeDraft): Promise<Acti
 
   // Push the updated facts into every builder-configured Retell agent this
   // business owns, so the AI receptionist actually answers from the latest
-  // saved knowledge — reuses the existing updateBuilderAgent flow (same one
-  // the AI Receptionist page uses) rather than talking to Retell directly
-  // here. A failure here doesn't fail the save: the knowledge is safely
-  // persisted either way, and the agent will pick it up next time it's
-  // edited if this sync didn't go through.
-  const { data: agents } = await supabase
-    .from("retell_agents")
-    .select("id, config")
-    .eq("business_id", membership.businessId);
-
-  const knowledgeFaqs = knowledgeDraftToPromptText(draft);
-  for (const agent of agents ?? []) {
-    const config = agent.config as Partial<AgentBuilderConfig> | null;
-    if (config?.kind !== "builder") continue;
-    const result = await updateBuilderAgent(agent.id, { knowledgeFaqs });
-    if (result && "error" in result) {
-      console.error("[saveBusinessKnowledge] agent sync failed for", agent.id, result.error);
-    }
-  }
+  // saved knowledge. A failure here doesn't fail the save: the knowledge is
+  // safely persisted either way.
+  await syncKnowledgeToBuilderAgents(supabase, membership.businessId, draft);
 
   revalidatePath("/knowledge");
   return { success: true };

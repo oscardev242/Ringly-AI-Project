@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getWeekEvents, type WeekEvent } from "@/lib/actions/calendar";
+import { getWeekEvents, markAppointmentCompleted, type WeekEvent } from "@/lib/actions/calendar";
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -66,6 +66,10 @@ export function CalendarGrid({
   const [events, setEvents] = useState<WeekEvent[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const [internalRefreshKey, setInternalRefreshKey] = useState(0);
 
   // Adjusting state during render (not in an effect) when a prop/state the
   // fetch depends on changes — the pattern React recommends instead of
@@ -112,7 +116,22 @@ export function CalendarGrid({
     return () => {
       cancelled = true;
     };
-  }, [weekStart, refreshKey]);
+  }, [weekStart, refreshKey, internalRefreshKey]);
+
+  async function handleMarkComplete(appointmentId: string) {
+    setCompleting(true);
+    setCompleteError(null);
+    const result = await markAppointmentCompleted(appointmentId);
+    setCompleting(false);
+    if (result && "error" in result) {
+      setCompleteError(result.error);
+      return;
+    }
+    setSelectedEventId(null);
+    setInternalRefreshKey((k) => k + 1);
+  }
+
+  const selectedEvent = events.find((e) => e.id === selectedEventId) ?? null;
 
   function shiftWeek(byDays: number) {
     setWeekStart((w) => {
@@ -225,12 +244,16 @@ export function CalendarGrid({
                   (clampedEnd - clampedStart) * ROW_HEIGHT,
                   MIN_EVENT_HEIGHT,
                 );
+                const clickable = Boolean(ev.appointmentId);
                 return (
                   <div
                     key={ev.id}
-                    className={`ev${ev.bookedByRingly ? "" : " staff"}`}
-                    style={{ top, height }}
-                    title={ev.title}
+                    className={`ev${ev.bookedByRingly ? "" : " staff"}${clickable ? " clickable" : ""}`}
+                    style={{ top, height, cursor: clickable ? "pointer" : undefined }}
+                    title={clickable ? `${ev.title} — click to mark complete` : ev.title}
+                    role={clickable ? "button" : undefined}
+                    tabIndex={clickable ? 0 : undefined}
+                    onClick={clickable ? () => setSelectedEventId(ev.id) : undefined}
                   >
                     <b>{ev.title}</b>
                     <span>
@@ -243,6 +266,35 @@ export function CalendarGrid({
           ))}
         </div>
       </div>
+      {selectedEvent && selectedEvent.appointmentId && (
+        <div className="conn" style={{ marginTop: 14 }}>
+          <div>
+            <b>{selectedEvent.title}</b>
+            <br />
+            <span className="sub">
+              {formatEventTime(new Date(selectedEvent.startsAt))}–{formatEventTime(new Date(selectedEvent.endsAt))}
+            </span>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            {completeError && (
+              <p className="err" role="alert" style={{ margin: 0 }}>
+                {completeError}
+              </p>
+            )}
+            <button
+              type="button"
+              className="btn"
+              disabled={completing}
+              onClick={() => handleMarkComplete(selectedEvent.appointmentId!)}
+            >
+              {completing ? "Marking complete…" : "Mark job complete"}
+            </button>
+            <button type="button" className="btn soft" onClick={() => setSelectedEventId(null)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
       {loading && !loadError && <p className="empty">Loading your schedule…</p>}
       {loadError && (
         <p className="err" role="alert">

@@ -16,6 +16,20 @@ vi.mock("@/lib/apiroc", () => ({
   listCalendars: vi.fn(),
   listEvents: vi.fn(),
 }));
+// markAppointmentCompleted pulls these in for the customer-value recompute
+// — plan-limits.ts and customer-value.ts both start with `import
+// "server-only"`, same reasoning as the apiroc mock above.
+vi.mock("@/lib/plan-limits", () => ({
+  hasReachedCalendarLimit: vi.fn(),
+  getBusinessPlanId: vi.fn(),
+}));
+vi.mock("@/lib/automations", () => ({
+  isAutomationAllowedForPlan: vi.fn(),
+  getAutomation: vi.fn(),
+}));
+vi.mock("@/lib/customer-value", () => ({
+  recomputeCustomerValueTier: vi.fn(),
+}));
 
 const STAFF_MEMBERSHIP = {
   businessId: "11111111-1111-1111-1111-111111111111",

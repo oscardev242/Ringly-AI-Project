@@ -8,7 +8,8 @@ export type NotificationType =
   | "handoff"
   | "missed_call"
   | "appointment_change"
-  | "billing_issue";
+  | "billing_issue"
+  | "negative_feedback";
 
 export type NotificationRow = {
   id: string;
@@ -25,6 +26,7 @@ export const ALERT_TYPES: { key: NotificationType; label: string }[] = [
   { key: "missed_call", label: "Missed call" },
   { key: "appointment_change", label: "Appointment booked or changed" },
   { key: "billing_issue", label: "Payment or plan issue" },
+  { key: "negative_feedback", label: "Customer wasn't happy" },
 ];
 
 export type Channel = "email" | "text" | "push";

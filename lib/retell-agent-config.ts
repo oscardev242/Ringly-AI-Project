@@ -54,6 +54,8 @@ export function buildPromptFromConfig(config: AgentBuilderConfig): string {
 
 Personality: ${config.personality}
 
+If {{returning_customer}} is "true", this caller has called before — greet them naturally as a returning customer (use {{customer_name}} if it's set, and {{last_visit_summary}} for brief context) rather than asking questions you can already answer. If it isn't set, treat them as a new caller.
+
 Your job:
 ${config.systemPrompt}
 

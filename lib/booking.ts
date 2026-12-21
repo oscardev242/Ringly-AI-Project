@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createEvent, listCalendars, listEvents, type CreateEventInput } from "@/lib/apiroc";
+import { createEvent, listCalendars, listEvents, deleteEvent, updateEvent, type CreateEventInput } from "@/lib/apiroc";
 import { findOrCreateCustomer } from "@/lib/customers";
 
 export type ConfirmBookingInput = {
@@ -84,6 +84,23 @@ export async function confirmBooking(
     return { error: "Couldn't create the appointment on the calendar. Try again." };
   }
 
+  // A confirmed job is a real customer relationship, regardless of who
+  // booked it (staff or the AI) — find or create their Customer Base
+  // record first so the appointment can be linked to it directly (used by
+  // job-reminder/post-service automations rather than re-matching by phone
+  // every time). Best-effort: a failure here shouldn't block an appointment
+  // that's about to exist on the business's real calendar.
+  const customerResult = await findOrCreateCustomer(supabase, {
+    businessId: input.businessId,
+    phone: input.customerPhone,
+    email: input.customerEmail,
+    name: input.customerName,
+    markActive: true,
+  });
+  if ("error" in customerResult) {
+    console.error("[confirmBooking] findOrCreateCustomer failed:", customerResult.error);
+  }
+
   const { data, error } = await supabase
     .from("appointments")
     .insert({
@@ -91,6 +108,7 @@ export async function confirmBooking(
       calendar_connection_id: connection.id,
       apiroc_event_id: event.id,
       apiroc_calendar_id: apirocCalendarId,
+      customer_id: "customerId" in customerResult ? customerResult.customerId : null,
       customer_name: input.customerName,
       customer_phone: input.customerPhone ?? null,
       customer_email: input.customerEmail ?? null,
@@ -114,22 +132,6 @@ export async function confirmBooking(
     };
   }
 
-  // A confirmed job is a real customer relationship, regardless of who
-  // booked it (staff or the AI) — find or create their Customer Base
-  // record so this booking shows up under their profile. Best-effort: a
-  // failure here shouldn't undo an appointment that already exists on the
-  // business's real calendar.
-  const customerResult = await findOrCreateCustomer(supabase, {
-    businessId: input.businessId,
-    phone: input.customerPhone,
-    email: input.customerEmail,
-    name: input.customerName,
-    markActive: true,
-  });
-  if ("error" in customerResult) {
-    console.error("[confirmBooking] findOrCreateCustomer failed:", customerResult.error);
-  }
-
   if (input.bookedBy === "ringly") {
     const whenLocal = new Date(input.startsAt).toLocaleString("en-US", {
       timeZone: input.timeZone,
@@ -148,6 +150,93 @@ export async function confirmBooking(
   }
 
   return { appointmentId: data.id };
+}
+
+export type AppointmentMutationResult = { ok: true } | { error: string };
+
+// The core of "cancel this appointment" — deletes the calendar event, then
+// marks the row cancelled. Shared by the authenticated dashboard action
+// (lib/actions/calendar.ts's cancelAppointment, session-scoped client) and
+// the inbound-SMS reply handler (admin client, no session to scope to) so
+// neither path can drift from the other, same reasoning as confirmBooking.
+export async function cancelAppointmentCore(
+  supabase: SupabaseClient,
+  appointmentId: string,
+): Promise<AppointmentMutationResult> {
+  const { data: appointment } = await supabase
+    .from("appointments")
+    .select("id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .eq("id", appointmentId)
+    .maybeSingle();
+
+  if (!appointment) return { error: "Appointment not found." };
+
+  const connection = Array.isArray(appointment.calendar_connections)
+    ? appointment.calendar_connections[0]
+    : appointment.calendar_connections;
+
+  if (appointment.apiroc_event_id && appointment.apiroc_calendar_id && connection) {
+    try {
+      await deleteEvent(
+        connection.apiroc_end_user_account_id,
+        appointment.apiroc_calendar_id,
+        appointment.apiroc_event_id,
+      );
+    } catch (err) {
+      console.error("[cancelAppointmentCore] Apiroc deleteEvent failed:", err);
+      return { error: "Couldn't cancel the appointment on the calendar. Try again." };
+    }
+  }
+
+  const { error } = await supabase.from("appointments").update({ status: "cancelled" }).eq("id", appointmentId);
+  if (error) {
+    console.error("[cancelAppointmentCore] appointments update failed:", error);
+    return { error: "Cancelled on the calendar, but updating it here failed." };
+  }
+  return { ok: true };
+}
+
+// The core of "move this appointment" — same share-with-the-SMS-webhook
+// reasoning as cancelAppointmentCore above.
+export async function rescheduleAppointmentCore(
+  supabase: SupabaseClient,
+  appointmentId: string,
+  input: { startsAt: string; endsAt: string; timeZone: string },
+): Promise<AppointmentMutationResult> {
+  const { data: appointment } = await supabase
+    .from("appointments")
+    .select("id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .eq("id", appointmentId)
+    .maybeSingle();
+
+  if (!appointment || !appointment.apiroc_event_id || !appointment.apiroc_calendar_id) {
+    return { error: "Appointment not found." };
+  }
+
+  const connection = Array.isArray(appointment.calendar_connections)
+    ? appointment.calendar_connections[0]
+    : appointment.calendar_connections;
+  if (!connection) return { error: "Calendar connection not found." };
+
+  try {
+    await updateEvent(connection.apiroc_end_user_account_id, appointment.apiroc_calendar_id, appointment.apiroc_event_id, {
+      start: { dateTime: input.startsAt, timeZone: input.timeZone },
+      end: { dateTime: input.endsAt, timeZone: input.timeZone },
+    });
+  } catch (err) {
+    console.error("[rescheduleAppointmentCore] Apiroc updateEvent failed:", err);
+    return { error: "Couldn't move the appointment on the calendar. Try again." };
+  }
+
+  const { error } = await supabase
+    .from("appointments")
+    .update({ starts_at: input.startsAt, ends_at: input.endsAt })
+    .eq("id", appointmentId);
+  if (error) {
+    console.error("[rescheduleAppointmentCore] appointments update failed:", error);
+    return { error: "Moved on the calendar, but updating it here failed." };
+  }
+  return { ok: true };
 }
 
 // Checks Apiroc's live calendar for anything already booked that overlaps

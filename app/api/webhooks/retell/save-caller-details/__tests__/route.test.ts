@@ -113,7 +113,7 @@ describe("POST /api/webhooks/retell/save-caller-details", () => {
     mocks.isValidRetellSignature.mockReturnValue(true);
     const supabase = makeSupabaseMock([{ data: { business_id: "biz-1", from_number: "+15551234567" }, error: null }]);
     mocks.createAdminClient.mockReturnValue(supabase as never);
-    mocks.findOrCreateCustomer.mockResolvedValue({ customerId: "cust-1" });
+    mocks.findOrCreateCustomer.mockResolvedValue({ customerId: "cust-1", existed: false });
 
     const { POST } = await import("@/app/api/webhooks/retell/save-caller-details/route");
     const res = await POST(

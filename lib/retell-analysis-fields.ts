@@ -35,6 +35,29 @@ export const CALL_ANALYSIS_FIELDS: PostCallAnalysisField[] = [
       "True if the caller described an urgent safety issue (e.g. active leak, no power or heat, gas smell) that the agent treated as an emergency.",
   },
   {
+    type: "string",
+    name: "caller_name",
+    description: "The caller's name, if they gave one during the call. Empty string if not given.",
+  },
+  {
+    type: "string",
+    name: "caller_address",
+    description:
+      "The job/service address the caller gave, if any (street address or at least suburb/area). Empty string if not given.",
+  },
+  {
+    type: "string",
+    name: "job_type",
+    description:
+      "A short phrase for the kind of job this is, e.g. 'burst pipe', 'no hot water', 'routine inspection'. Empty string if unclear.",
+  },
+  {
+    type: "string",
+    name: "urgency_reason",
+    description:
+      "ONLY if emergency is true: a short phrase for why, e.g. 'active gas leak', 'no heat and a newborn in the house'. Empty string otherwise.",
+  },
+  {
     type: "boolean",
     name: "spam",
     description:

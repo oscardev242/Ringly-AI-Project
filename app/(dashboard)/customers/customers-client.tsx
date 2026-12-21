@@ -8,6 +8,7 @@ import {
   deleteCustomer,
   getCustomerCallHistory,
   getCustomerBookings,
+  setCustomerValueTier,
   type CustomerRow,
   type CustomerCallRow,
   type CustomerBookingRow,
@@ -19,6 +20,27 @@ const STATUS_LABELS: Record<string, string> = {
   active: "Active",
   past: "Past customer",
 };
+
+const VALUE_TIER_LABELS: Record<CustomerRow["valueTier"], string> = {
+  high: "High value",
+  standard: "Standard",
+  low: "Lower value",
+};
+
+const VALUE_TIER_CHIP_CLASS: Record<CustomerRow["valueTier"], string> = {
+  high: "chip ok",
+  standard: "chip",
+  low: "chip off",
+};
+
+function ValueTierChip({ customer }: { customer: CustomerRow }) {
+  return (
+    <span className={VALUE_TIER_CHIP_CLASS[customer.valueTier]} title={customer.valueTierReason ?? undefined}>
+      {VALUE_TIER_LABELS[customer.valueTier]}
+      {customer.valueTierOverride ? " (set)" : ""}
+    </span>
+  );
+}
 
 function formatPhoneNumber(e164: string | null): string {
   if (!e164) return "—";
@@ -123,6 +145,18 @@ export function CustomersClient({
     });
   }
 
+  async function handleValueTierChange(id: string, tier: CustomerRow["valueTier"]) {
+    const result = await setCustomerValueTier(id, tier);
+    if (result && "error" in result) {
+      setLoadError(result.error);
+      return;
+    }
+    startTransition(async () => {
+      const refreshed = await listCustomers(search);
+      if (!("error" in refreshed)) setCustomers(refreshed);
+    });
+  }
+
   async function handleDelete(id: string) {
     const result = await deleteCustomer(id);
     if (result && "error" in result) {
@@ -193,13 +227,14 @@ export function CustomersClient({
                 <th>Last heard from</th>
                 <th>Messages</th>
                 <th>Bookings</th>
+                <th>Value</th>
                 {canManage && <th />}
               </tr>
             </thead>
             <tbody>
               {customers.length === 0 ? (
                 <tr>
-                  <td colSpan={canManage ? 7 : 6}>
+                  <td colSpan={canManage ? 8 : 7}>
                     {isPending
                       ? "Searching…"
                       : search
@@ -214,6 +249,11 @@ export function CustomersClient({
                       <button type="button" className="link" onClick={() => openDetail(c.id)}>
                         {c.name || "Unnamed"}
                       </button>
+                      {c.isReturning && (
+                        <span className="chip" style={{ marginLeft: 6 }} title="Has called or booked before">
+                          Returning
+                        </span>
+                      )}
                     </td>
                     <td>{STATUS_LABELS[c.status] ?? c.status}</td>
                     <td>
@@ -223,6 +263,9 @@ export function CustomersClient({
                     <td>{formatDate(c.lastHeardFrom)}</td>
                     <td>{c.messageCount}</td>
                     <td>{c.bookingCount > 0 ? c.bookingCount : "—"}</td>
+                    <td>
+                      <ValueTierChip customer={c} />
+                    </td>
                     {canManage && (
                       <td>
                         <button type="button" className="link" onClick={() => openEdit(c)}>
@@ -246,7 +289,14 @@ export function CustomersClient({
         <section className="card" style={{ marginTop: 18 }}>
           <div className="split">
             <div>
-              <h2>{detailCustomer.name || "Unnamed"}</h2>
+              <h2>
+                {detailCustomer.name || "Unnamed"}
+                {detailCustomer.isReturning && (
+                  <span className="chip" style={{ marginLeft: 8 }}>
+                    Returning
+                  </span>
+                )}
+              </h2>
               <p className="sub" style={{ margin: 0 }}>
                 {formatPhoneNumber(detailCustomer.phone)}
                 {detailCustomer.email ? ` · ${detailCustomer.email}` : ""}
@@ -259,6 +309,26 @@ export function CustomersClient({
             </button>
           </div>
           {detailCustomer.notes && <p style={{ marginTop: 8 }}>{detailCustomer.notes}</p>}
+
+          <div className="row" style={{ marginTop: 12, alignItems: "center", gap: 10 }}>
+            <ValueTierChip customer={detailCustomer} />
+            <span className="sub" style={{ margin: 0 }}>{detailCustomer.valueTierReason}</span>
+          </div>
+          {canManage && (
+            <label className="field" style={{ marginTop: 8, maxWidth: 220 }}>
+              <span>Override value tier</span>
+              <select
+                value={detailCustomer.valueTier}
+                onChange={(e) =>
+                  handleValueTierChange(detailCustomer.id, e.target.value as CustomerRow["valueTier"])
+                }
+              >
+                <option value="high">High value</option>
+                <option value="standard">Standard</option>
+                <option value="low">Lower value</option>
+              </select>
+            </label>
+          )}
 
           <h3 style={{ marginTop: 18 }}>Bookings</h3>
           {detailBookingsError && (

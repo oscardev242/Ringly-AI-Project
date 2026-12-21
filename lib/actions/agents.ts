@@ -18,6 +18,7 @@ import {
   transferCallTool,
 } from "@/lib/retell";
 import { buildPromptFromConfig, DEFAULT_BUILDER_CONFIG, type AgentBuilderConfig } from "@/lib/retell-agent-config";
+import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
 
 type ActionState = { error: string } | undefined;
 
@@ -133,6 +134,7 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
       voiceSpeed: config.voiceSpeed,
       language: config.language,
       webhookUrl,
+      postCallAnalysisData: CALL_ANALYSIS_FIELDS,
     });
     agentId = agent.agent_id;
     llmId = llm.llm_id;
@@ -206,6 +208,7 @@ export async function updateBuilderAgent(
       voiceId: config.voiceId,
       voiceSpeed: config.voiceSpeed,
       language: config.language,
+      postCallAnalysisData: CALL_ANALYSIS_FIELDS,
     });
 
     const { error } = await supabase

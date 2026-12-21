@@ -51,7 +51,7 @@ describe("findOrCreateCustomer", () => {
       phone: "+15551234567",
     });
 
-    expect(res).toEqual({ customerId: "cust-1" });
+    expect(res).toEqual({ customerId: "cust-1", existed: true });
     // Just the find — no backfill update needed.
     expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(1);
   });
@@ -70,7 +70,7 @@ describe("findOrCreateCustomer", () => {
       markActive: true,
     });
 
-    expect(res).toEqual({ customerId: "cust-1" });
+    expect(res).toEqual({ customerId: "cust-1", existed: true });
     expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(2);
   });
 
@@ -86,7 +86,7 @@ describe("findOrCreateCustomer", () => {
       phone: "+15559998888",
     });
 
-    expect(res).toEqual({ customerId: "cust-new" });
+    expect(res).toEqual({ customerId: "cust-new", existed: false });
   });
 
   it("re-fetches instead of erroring when a concurrent insert raced it to the same phone", async () => {
@@ -102,6 +102,6 @@ describe("findOrCreateCustomer", () => {
       phone: "+15559998888",
     });
 
-    expect(res).toEqual({ customerId: "cust-winner" });
+    expect(res).toEqual({ customerId: "cust-winner", existed: true });
   });
 });

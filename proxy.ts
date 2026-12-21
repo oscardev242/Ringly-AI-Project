@@ -54,12 +54,13 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // api/webhooks is excluded outright, not added to PUBLIC_PATHS above —
-  // Twilio and Retell call these server-to-server with no Supabase session
-  // at all (they authenticate via their own request signatures instead), so
-  // routing them through the session gate would redirect every real webhook
-  // call to /login and silently break the entire phone integration.
+  // api/webhooks and api/cron are excluded outright, not added to
+  // PUBLIC_PATHS above — Twilio, Retell and Vercel Cron all call these
+  // server-to-server with no Supabase session at all (they authenticate via
+  // their own request signatures / CRON_SECRET instead), so routing them
+  // through the session gate would redirect every real call to /login and
+  // silently break the phone integration and the automations cron sweep.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/webhooks|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

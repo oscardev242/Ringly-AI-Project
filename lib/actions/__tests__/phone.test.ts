@@ -27,6 +27,10 @@ vi.mock("@/lib/retell", () => ({
   transferCallTool: vi.fn(),
 }));
 
+vi.mock("@/lib/knowledge-text", () => ({
+  buildKnowledgeFaqsText: vi.fn().mockResolvedValue(""),
+}));
+
 // A minimal stand-in for the Supabase query-builder chain: each call to
 // `.from()` consumes the next queued result, regardless of which methods
 // are chained before the final await — real supabase-js builders are

@@ -4,7 +4,8 @@ import { isValidTwilioSignature } from "@/lib/twilio";
 import { registerPhoneCall } from "@/lib/retell";
 import { formatNowInTimeZone } from "@/lib/timezone";
 import { findOrCreateCustomer } from "@/lib/customers";
-import { hasReachedMonthlyCallCap } from "@/lib/plan-limits";
+import { hasReachedMonthlyCallCap, getBusinessPlanId } from "@/lib/plan-limits";
+import { getAutomation, isAutomationAllowedForPlan } from "@/lib/automations";
 
 function twiml(xml: string) {
   return new NextResponse(`<?xml version="1.0" encoding="UTF-8"?>${xml}`, {
@@ -109,6 +110,53 @@ export async function POST(request: Request) {
     .maybeSingle();
   const timeZone = business?.timezone || "UTC";
 
+  // Every caller is a Customer Base entry, same promise the Customers page
+  // already makes ("they'll show up here the first time Ringly takes a
+  // call") — this is what actually fulfills it. Resolved before registering
+  // the call (not after, as before) so a returning caller's history can be
+  // handed to the agent as dynamic variables, and so the `calls` row below
+  // can link straight to the matched customer.
+  let customerId: string | null = null;
+  let returningCustomerVars: Record<string, string> = {};
+  if (fromNumber) {
+    const customerResult = await findOrCreateCustomer(supabase, {
+      businessId: phoneConnection.business_id,
+      phone: fromNumber,
+    });
+    if ("error" in customerResult) {
+      console.error("[webhooks/twilio/voice] findOrCreateCustomer failed:", customerResult.error);
+    } else {
+      customerId = customerResult.customerId;
+      if (customerResult.existed) {
+        const planId = await getBusinessPlanId(supabase, phoneConnection.business_id);
+        const repeatCustomerAutomation = await getAutomation(
+          supabase,
+          phoneConnection.business_id,
+          "repeat_customer_id",
+        );
+        if (repeatCustomerAutomation.enabled && isAutomationAllowedForPlan(planId, "repeat_customer_id")) {
+          const [{ data: customer }, { data: lastAppointment }] = await Promise.all([
+            supabase.from("customers").select("name").eq("id", customerId).maybeSingle(),
+            supabase
+              .from("appointments")
+              .select("service, starts_at")
+              .eq("customer_id", customerId)
+              .order("starts_at", { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+          ]);
+          returningCustomerVars = {
+            returning_customer: "true",
+            customer_name: customer?.name ?? "",
+            last_visit_summary: lastAppointment
+              ? `Previous job: ${lastAppointment.service ?? "an appointment"} on ${new Date(lastAppointment.starts_at).toLocaleDateString("en-US", { timeZone })}.`
+              : "A returning caller, but no prior appointment on record.",
+          };
+        }
+      }
+    }
+  }
+
   let registered;
   try {
     registered = await registerPhoneCall({
@@ -119,6 +167,7 @@ export async function POST(request: Request) {
       retellLlmDynamicVariables: {
         current_datetime: formatNowInTimeZone(timeZone),
         business_timezone: timeZone,
+        ...returningCustomerVars,
       },
     });
   } catch (err) {
@@ -130,6 +179,7 @@ export async function POST(request: Request) {
     business_id: phoneConnection.business_id,
     phone_connection_id: phoneConnection.id,
     retell_agent_id: agent.id,
+    customer_id: customerId,
     twilio_call_sid: callSid,
     retell_call_id: registered.call_id,
     direction: "inbound",
@@ -142,21 +192,6 @@ export async function POST(request: Request) {
     console.error("[webhooks/twilio/voice] calls insert failed:", error);
     // Don't fail the call over a logging error — the caller still deserves
     // to reach the receptionist.
-  }
-
-  // Every caller is a Customer Base entry, same promise the Customers page
-  // already makes ("they'll show up here the first time Ringly takes a
-  // call") — this is what actually fulfills it. Best-effort, after the
-  // call is already routed: a hiccup here must never cost the caller their
-  // connection to the receptionist.
-  if (fromNumber) {
-    const customerResult = await findOrCreateCustomer(supabase, {
-      businessId: phoneConnection.business_id,
-      phone: fromNumber,
-    });
-    if ("error" in customerResult) {
-      console.error("[webhooks/twilio/voice] findOrCreateCustomer failed:", customerResult.error);
-    }
   }
 
   return twiml(`<Response><Dial><Sip>sip:${registered.call_id}@sip.retellai.com</Sip></Dial></Response>`);

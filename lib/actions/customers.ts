@@ -16,6 +16,10 @@ export type CustomerRow = {
   lastHeardFrom: string | null;
   messageCount: number;
   bookingCount: number;
+  isReturning: boolean;
+  valueTier: "high" | "standard" | "low";
+  valueTierReason: string | null;
+  valueTierOverride: boolean;
 };
 
 export type CustomerCallRow = {
@@ -107,7 +111,7 @@ export async function listCustomers(
   const supabase = await createClient();
   let query = supabase
     .from("customers")
-    .select("id, name, phone, email, status, notes")
+    .select("id, name, phone, email, status, notes, value_tier, value_tier_reason, value_tier_override")
     .eq("business_id", membership.businessId)
     .order("updated_at", { ascending: false });
 
@@ -133,6 +137,8 @@ export async function listCustomers(
 
   return (data ?? []).map((c) => {
     const s = c.phone ? stats.get(c.phone) : undefined;
+    const messageCount = s?.messageCount ?? 0;
+    const bookingCount = bookingCounts.get(c.id) ?? 0;
     return {
       id: c.id,
       name: c.name,
@@ -141,10 +147,49 @@ export async function listCustomers(
       status: c.status,
       notes: c.notes,
       lastHeardFrom: s?.lastHeardFrom ?? null,
-      messageCount: s?.messageCount ?? 0,
-      bookingCount: bookingCounts.get(c.id) ?? 0,
+      messageCount,
+      bookingCount,
+      isReturning: messageCount > 1 || bookingCount > 0,
+      valueTier: c.value_tier,
+      valueTierReason: c.value_tier_reason,
+      valueTierOverride: c.value_tier_override,
     };
   });
+}
+
+// Lets staff correct an automatic classification — "manually override" per
+// the customer-value automation's spec. Setting value_tier_override marks
+// it sticky: recomputeCustomerValueTier (lib/customer-value.ts) skips any
+// customer with this flag set, so the override survives future calls/jobs.
+export async function setCustomerValueTier(
+  customerId: string,
+  tier: "high" | "standard" | "low",
+): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+  if (!requireStaffOrOwner(membership.role)) {
+    return { error: "Only staff or the owner can change a customer's value tier." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("customers")
+    .update({
+      value_tier: tier,
+      value_tier_override: true,
+      value_tier_reason: "Manually set by staff.",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", customerId)
+    .eq("business_id", membership.businessId);
+
+  if (error) {
+    console.error("[setCustomerValueTier] update failed:", error);
+    return { error: "Couldn't save this change." };
+  }
+
+  revalidatePath("/customers");
+  return { success: true };
 }
 
 export async function getCustomerBookings(

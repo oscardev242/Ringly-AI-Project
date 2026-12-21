@@ -40,6 +40,19 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): Da
 // receptionist's prompt context — e.g. "Tuesday, March 3, 2026, 2:15 PM" —
 // so it can resolve relative dates ("tomorrow", "next Friday") against the
 // business's own clock instead of guessing or using the server's time.
+// A specific UTC instant (e.g. an appointment's starts_at), rendered as the
+// business's local date and time — used by job-reminder texts so "2pm
+// Tuesday" reads correctly in the business's own timezone, not the server's.
+export function formatInstantInTimeZone(
+  instant: Date,
+  timeZone: string,
+): { date: string; time: string } {
+  return {
+    date: instant.toLocaleDateString("en-US", { timeZone, weekday: "long", month: "long", day: "numeric" }),
+    time: instant.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
+  };
+}
+
 export function formatNowInTimeZone(timeZone: string): string {
   return new Date().toLocaleString("en-US", {
     timeZone,

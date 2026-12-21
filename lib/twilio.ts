@@ -217,6 +217,30 @@ export async function getCallStatus(callSid: string): Promise<TwilioCallStatus> 
   };
 }
 
+export type SentSms = { sid: string; status: string };
+
+// Sends one SMS from a business's connected number. Real money per segment
+// on a real "from" number — on Twilio Trial, `to` must be a verified number
+// (or one of Twilio's "magic" test numbers, which never actually send or
+// charge: https://www.twilio.com/docs/iam/test-credentials). Every call site
+// in this codebase must go through automation_runs dedupe before calling
+// this — this function itself does not check for duplicates.
+export async function sendSms(opts: {
+  from: string;
+  to: string;
+  body: string;
+  statusCallback?: string;
+}): Promise<SentSms> {
+  const body = new URLSearchParams({ From: opts.from, To: opts.to, Body: opts.body });
+  if (opts.statusCallback) body.set("StatusCallback", opts.statusCallback);
+  const res = await twilioFetch<{ sid: string; status: string }>(`/Messages.json`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  return { sid: res.sid, status: res.status };
+}
+
 // Twilio signs every webhook request with HMAC-SHA1, keyed with the Auth
 // Token (not the API key — Twilio requires the Auth Token specifically for
 // this), over the full request URL with sorted POST-param key+value pairs

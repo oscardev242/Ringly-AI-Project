@@ -14,7 +14,7 @@ export type FindOrCreateCustomerInput = {
   markActive?: boolean;
 };
 
-export type FindOrCreateCustomerResult = { customerId: string } | { error: string };
+export type FindOrCreateCustomerResult = { customerId: string; existed: boolean } | { error: string };
 
 // The one place a customer record gets created or matched from a real
 // event (a call coming in, a booking being confirmed) — shared by
@@ -63,7 +63,7 @@ export async function findOrCreateCustomer(
       const { error } = await supabase.from("customers").update(patch).eq("id", existing.id);
       if (error) console.error("[findOrCreateCustomer] backfill update failed:", error);
     }
-    return { customerId: existing.id };
+    return { customerId: existing.id, existed: true };
   }
 
   const { data: created, error } = await supabase
@@ -87,11 +87,11 @@ export async function findOrCreateCustomer(
     // a successful match.
     if (error?.code === "23505") {
       const { data: retried } = await findExisting();
-      if (retried) return { customerId: retried.id };
+      if (retried) return { customerId: retried.id, existed: true };
     }
     console.error("[findOrCreateCustomer] insert failed:", error);
     return { error: "Couldn't save this customer." };
   }
 
-  return { customerId: created.id };
+  return { customerId: created.id, existed: false };
 }

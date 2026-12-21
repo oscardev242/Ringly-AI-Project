@@ -33,6 +33,7 @@ export function buildAgentPrompt(
   business: PromptBusinessRow,
   technicians: PromptTechnicianRow[],
   hasTransferTool: boolean,
+  knowledgeFaqs?: string,
 ): string {
   const openDays =
     business.open_days
@@ -61,6 +62,7 @@ export function buildAgentPrompt(
 
 Business hours: ${business.opens_at} to ${business.closes_at}, on ${openDays} (${business.timezone}).
 Right now at the business it is {{current_datetime}} ({{business_timezone}}) — use this, not your own sense of "today", to work out what day a caller means by "tomorrow", "next Friday", etc.
+If {{returning_customer}} is "true", this caller has called before — greet them naturally as a returning customer (use {{customer_name}} if it's set, and {{last_visit_summary}} for brief context) rather than asking questions you can already answer. If it isn't set, treat them as a new caller.
 ${callModeLine}
 Website: ${business.website ?? "not set"}
 Team / technicians: ${techLine}
@@ -73,6 +75,9 @@ Your job:
 ${emergencyLine}
 - If you don't know the answer to something (pricing, detailed service specifics), say the team will follow up rather than guessing.
 - Keep responses concise and conversational — this is a phone call, not a chat.
-
-Pricing, detailed service lists and FAQs are not available to you yet — never invent prices or specifics you don't have.`;
+${
+  knowledgeFaqs
+    ? `\nBusiness knowledge and FAQs:\n${knowledgeFaqs}`
+    : "\nNo business knowledge or FAQs have been added yet — never invent prices, hours or policies you don't have."
+}`;
 }

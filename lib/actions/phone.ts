@@ -30,6 +30,8 @@ import {
 import { buildAgentPrompt, type PromptBusinessRow } from "@/lib/retell-prompt";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
 import { hasReachedPhoneLimit } from "@/lib/plan-limits";
+import { buildKnowledgeFaqsText } from "@/lib/knowledge-text";
+import type { ServiceDraft, FaqDraft, KnowledgeDraft } from "@/lib/actions/knowledge-assistant";
 
 export type ActionState = { error: string } | undefined;
 
@@ -102,7 +104,7 @@ export async function provisionRetellAgent(): Promise<ActionState> {
   }
 
   const supabase = await createClient();
-  const [{ data: business }, { data: technicians }] = await Promise.all([
+  const [{ data: business }, { data: technicians }, { data: knowledge }] = await Promise.all([
     supabase
       .from("businesses")
       .select("name, business_type, timezone, phone, website, call_mode, open_days, opens_at, closes_at")
@@ -112,6 +114,13 @@ export async function provisionRetellAgent(): Promise<ActionState> {
       .from("technicians")
       .select("name, service_area, skills")
       .eq("business_id", membership.businessId),
+    supabase
+      .from("business_knowledge")
+      .select(
+        "what_you_do, address, suburb, how_to_find, areas, services, booking_policy, payment_policy, new_customers_policy, refunds_policy, faqs",
+      )
+      .eq("business_id", membership.businessId)
+      .maybeSingle(),
   ]);
 
   if (!business) return { error: "Couldn't load this business's profile." };
@@ -124,7 +133,24 @@ export async function provisionRetellAgent(): Promise<ActionState> {
     bookAppointmentTool(bookingWebhookUrl),
     saveCallerDetailsTool(callerDetailsWebhookUrl),
   ];
-  const prompt = buildAgentPrompt(business as BusinessRow, technicians ?? [], Boolean(transferNumber));
+  const knowledgeDraft: KnowledgeDraft = {
+    businessType: (business as BusinessRow).business_type,
+    whatYouDo: knowledge?.what_you_do ?? "",
+    address: knowledge?.address ?? "",
+    suburb: knowledge?.suburb ?? "",
+    howToFind: knowledge?.how_to_find ?? "",
+    areas: knowledge?.areas ?? "",
+    services: (knowledge?.services as ServiceDraft[]) ?? [],
+    policies: {
+      booking: knowledge?.booking_policy ?? "",
+      payment: knowledge?.payment_policy ?? "",
+      newCustomers: knowledge?.new_customers_policy ?? "",
+      refunds: knowledge?.refunds_policy ?? "",
+    },
+    faqs: (knowledge?.faqs as FaqDraft[]) ?? [],
+  };
+  const knowledgeFaqs = await buildKnowledgeFaqsText(supabase, membership.businessId, knowledgeDraft);
+  const prompt = buildAgentPrompt(business as BusinessRow, technicians ?? [], Boolean(transferNumber), knowledgeFaqs);
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
 
   const { data: existing } = await supabase

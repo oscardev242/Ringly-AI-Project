@@ -115,3 +115,37 @@ export async function sendPaymentLinkWelcomeEmail(params: {
 
   return { sent: true };
 }
+
+// Generic business-facing alert email — used by the urgent-escalation
+// automation to notify whatever contact address the business configured.
+// Unlike the two senders above, `to` is business-supplied, not a fixed
+// address, so this has no SALES_NOTIFICATION_EMAIL-style env dependency.
+export async function sendAlertEmail(params: {
+  to: string;
+  subject: string;
+  body: string;
+}): Promise<{ error: string } | { sent: true }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+
+  if (!apiKey || !from) {
+    console.error(`[sendAlertEmail] Missing ${!apiKey ? "RESEND_API_KEY" : "RESEND_FROM_EMAIL"} in .env.local.`);
+    return { error: "Email isn't configured — set RESEND_API_KEY and RESEND_FROM_EMAIL." };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from, to: params.to, subject: params.subject, text: params.body }),
+  });
+
+  if (!res.ok) {
+    console.error("[sendAlertEmail] Resend API error:", res.status, await res.text());
+    return { error: "Couldn't send the alert email." };
+  }
+
+  return { sent: true };
+}

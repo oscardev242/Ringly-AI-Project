@@ -3,16 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
-import { confirmBooking } from "@/lib/booking";
-import {
-  connectBasicAuth,
-  deleteEndUserAccount,
-  updateEvent,
-  deleteEvent,
-  listCalendars,
-  listEvents,
-} from "@/lib/apiroc";
-import { hasReachedCalendarLimit } from "@/lib/plan-limits";
+import { confirmBooking, cancelAppointmentCore, rescheduleAppointmentCore } from "@/lib/booking";
+import { connectBasicAuth, deleteEndUserAccount, listCalendars, listEvents } from "@/lib/apiroc";
+import { hasReachedCalendarLimit, getBusinessPlanId } from "@/lib/plan-limits";
+import { isAutomationAllowedForPlan, getAutomation } from "@/lib/automations";
+import { recomputeCustomerValueTier } from "@/lib/customer-value";
 
 export type ActionState = { error: string } | undefined;
 
@@ -22,6 +17,10 @@ export type WeekEvent = {
   startsAt: string;
   endsAt: string;
   bookedByRingly: boolean;
+  // Only set for events Ringly itself booked (there's a row in our own
+  // `appointments` table to update) — an event added directly on the
+  // connected calendar has nothing to mark complete.
+  appointmentId: string | null;
 };
 
 // Reads straight from the connected Google/Microsoft/Apple calendar, not just
@@ -74,11 +73,11 @@ export async function getWeekEvents(
 
   const { data: ringlyBooked } = await supabase
     .from("appointments")
-    .select("apiroc_event_id")
+    .select("id, apiroc_event_id")
     .eq("business_id", membership.businessId)
     .eq("booked_by", "ringly")
     .eq("status", "confirmed");
-  const ringlyEventIds = new Set((ringlyBooked ?? []).map((a) => a.apiroc_event_id));
+  const ringlyEventIds = new Map((ringlyBooked ?? []).map((a) => [a.apiroc_event_id, a.id]));
 
   return events
     .filter((e) => !e.isCancelled)
@@ -88,6 +87,7 @@ export async function getWeekEvents(
       startsAt: e.start.dateTime,
       endsAt: e.end.dateTime,
       bookedByRingly: ringlyEventIds.has(e.id),
+      appointmentId: ringlyEventIds.get(e.id) ?? null,
     }));
 }
 
@@ -237,43 +237,8 @@ export async function bookAppointment(
 
 export async function cancelAppointment(appointmentId: string): Promise<ActionState> {
   const supabase = await createClient();
-  const { data: appointment } = await supabase
-    .from("appointments")
-    .select("id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
-    .eq("id", appointmentId)
-    .maybeSingle();
-
-  if (!appointment) {
-    return { error: "Appointment not found." };
-  }
-
-  const connection = Array.isArray(appointment.calendar_connections)
-    ? appointment.calendar_connections[0]
-    : appointment.calendar_connections;
-
-  if (appointment.apiroc_event_id && appointment.apiroc_calendar_id && connection) {
-    try {
-      await deleteEvent(
-        connection.apiroc_end_user_account_id,
-        appointment.apiroc_calendar_id,
-        appointment.apiroc_event_id,
-      );
-    } catch (err) {
-      console.error("[cancelAppointment] Apiroc deleteEvent failed:", err);
-      return { error: "Couldn't cancel the appointment on the calendar. Try again." };
-    }
-  }
-
-  const { error } = await supabase
-    .from("appointments")
-    .update({ status: "cancelled" })
-    .eq("id", appointmentId);
-
-  if (error) {
-    console.error("[cancelAppointment] appointments update failed:", error);
-    return { error: "Cancelled on the calendar, but updating it here failed." };
-  }
-
+  const result = await cancelAppointmentCore(supabase, appointmentId);
+  if ("error" in result) return result;
   revalidatePath("/calendar");
   return undefined;
 }
@@ -283,46 +248,39 @@ export async function rescheduleAppointment(
   input: { startsAt: string; endsAt: string; timeZone: string },
 ): Promise<ActionState> {
   const supabase = await createClient();
-  const { data: appointment } = await supabase
+  const result = await rescheduleAppointmentCore(supabase, appointmentId, input);
+  if ("error" in result) return result;
+  revalidatePath("/calendar");
+  return undefined;
+}
+
+// Marks a job genuinely done — the one real signal the post-service
+// follow-up automation is allowed to act on (never inferred from the
+// appointment time simply passing). Staff-or-owner, same sensitivity as
+// updating an appointment.
+export async function markAppointmentCompleted(appointmentId: string): Promise<ActionState> {
+  const supabase = await createClient();
+  const { data: appointment, error } = await supabase
     .from("appointments")
-    .select("id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .update({ status: "completed", completed_at: new Date().toISOString() })
     .eq("id", appointmentId)
-    .maybeSingle();
-
-  if (!appointment || !appointment.apiroc_event_id || !appointment.apiroc_calendar_id) {
-    return { error: "Appointment not found." };
-  }
-
-  const connection = Array.isArray(appointment.calendar_connections)
-    ? appointment.calendar_connections[0]
-    : appointment.calendar_connections;
-  if (!connection) {
-    return { error: "Calendar connection not found." };
-  }
-
-  try {
-    await updateEvent(
-      connection.apiroc_end_user_account_id,
-      appointment.apiroc_calendar_id,
-      appointment.apiroc_event_id,
-      {
-        start: { dateTime: input.startsAt, timeZone: input.timeZone },
-        end: { dateTime: input.endsAt, timeZone: input.timeZone },
-      },
-    );
-  } catch (err) {
-    console.error("[rescheduleAppointment] Apiroc updateEvent failed:", err);
-    return { error: "Couldn't move the appointment on the calendar. Try again." };
-  }
-
-  const { error } = await supabase
-    .from("appointments")
-    .update({ starts_at: input.startsAt, ends_at: input.endsAt })
-    .eq("id", appointmentId);
-
+    .select("business_id, customer_id")
+    .single();
   if (error) {
-    console.error("[rescheduleAppointment] appointments update failed:", error);
-    return { error: "Moved on the calendar, but updating it here failed." };
+    console.error("[markAppointmentCompleted] update failed:", error);
+    return { error: "Couldn't mark this job complete." };
+  }
+
+  // A completed job is new information about this customer's value to the
+  // business — recompute now rather than waiting for their next call.
+  if (appointment.customer_id) {
+    const planId = await getBusinessPlanId(supabase, appointment.business_id);
+    if (isAutomationAllowedForPlan(planId, "customer_value")) {
+      const valueAutomation = await getAutomation(supabase, appointment.business_id, "customer_value");
+      if (valueAutomation.enabled) {
+        await recomputeCustomerValueTier(supabase, appointment.business_id, appointment.customer_id, valueAutomation.config);
+      }
+    }
   }
 
   revalidatePath("/calendar");
