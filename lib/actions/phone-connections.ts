@@ -11,6 +11,7 @@ export type BusinessPhoneConnection = {
   id: string;
   phoneNumber: string | null;
   status: string;
+  numberType: string;
   lastError: string | null;
   retellAgentRowId: string | null;
   assignedAgentName: string | null;
@@ -29,7 +30,7 @@ export async function listBusinessPhoneConnections(): Promise<BusinessPhoneConne
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("phone_connections")
-    .select("id, phone_number, status, last_error, retell_agent_id, created_at, retell_agents(name)")
+    .select("id, phone_number, status, number_type, last_error, retell_agent_id, created_at, retell_agents(name)")
     .eq("business_id", membership.businessId)
     .order("created_at", { ascending: true });
 
@@ -44,6 +45,7 @@ export async function listBusinessPhoneConnections(): Promise<BusinessPhoneConne
       id: r.id,
       phoneNumber: r.phone_number,
       status: r.status,
+      numberType: r.number_type,
       lastError: r.last_error,
       retellAgentRowId: r.retell_agent_id,
       assignedAgentName: (agentRow as { name: string | null } | null)?.name ?? null,

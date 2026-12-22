@@ -1,0 +1,186 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentMembership } from "@/lib/current-business";
+import { submitTollFreeVerification, getTollFreeVerificationStatus } from "@/lib/twilio";
+
+type ActionState = { error: string } | undefined;
+
+export type TollFreeVerificationView = {
+  status: "not_submitted" | "pending" | "approved" | "rejected" | "action_required";
+  rejectionReason: string | null;
+  submittedAt: string | null;
+};
+
+// Reads this number's verification row, and — if it's still pending — does
+// a live Twilio status check first, same pattern as getPhoneStatus /
+// getRetellConnectionStatus elsewhere in this app (no webhook backs this
+// status; Twilio approval happens asynchronously on their side).
+export async function getVerificationStatus(
+  phoneConnectionId: string,
+): Promise<TollFreeVerificationView | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("toll_free_verifications")
+    .select("status, rejection_reason, submitted_at, twilio_verification_sid")
+    .eq("phone_connection_id", phoneConnectionId)
+    .eq("business_id", membership.businessId)
+    .maybeSingle();
+
+  if (!row) {
+    return { status: "not_submitted", rejectionReason: null, submittedAt: null };
+  }
+
+  if (row.status === "pending" && row.twilio_verification_sid) {
+    try {
+      const live = await getTollFreeVerificationStatus(row.twilio_verification_sid);
+      if (live.status !== "pending") {
+        await supabase
+          .from("toll_free_verifications")
+          .update({ status: live.status, rejection_reason: live.rejectionReason })
+          .eq("phone_connection_id", phoneConnectionId)
+          .eq("business_id", membership.businessId);
+        return {
+          status: live.status,
+          rejectionReason: live.rejectionReason,
+          submittedAt: row.submitted_at,
+        };
+      }
+    } catch (err) {
+      console.error("[getVerificationStatus] Twilio status check failed:", err);
+      // Fall through to the last-known status rather than failing the page.
+    }
+  }
+
+  return {
+    status: row.status as TollFreeVerificationView["status"],
+    rejectionReason: row.rejection_reason,
+    submittedAt: row.submitted_at,
+  };
+}
+
+export type SubmitVerificationInput = {
+  businessName: string;
+  businessStreetAddress: string;
+  businessCity: string;
+  businessStateRegion: string;
+  businessPostalCode: string;
+  website: string;
+  useCaseSummary: string;
+  contactFirstName: string;
+  contactLastName: string;
+  contactEmail: string;
+  contactPhone: string;
+};
+
+export async function submitVerification(
+  phoneConnectionId: string,
+  input: SubmitVerificationInput,
+): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can submit SMS verification." };
+  }
+
+  for (const [key, value] of Object.entries(input)) {
+    if (!value || !value.trim()) {
+      return { error: `Missing required field: ${key}.` };
+    }
+  }
+
+  const supabase = await createClient();
+  const { data: connection } = await supabase
+    .from("phone_connections")
+    .select("id, twilio_phone_number_sid, number_type, status")
+    .eq("id", phoneConnectionId)
+    .eq("business_id", membership.businessId)
+    .maybeSingle();
+
+  if (!connection) return { error: "That number wasn't found." };
+  if (connection.number_type !== "tollfree") {
+    return { error: "SMS verification through Ringly is only available for toll-free numbers." };
+  }
+  if (connection.status !== "connected" || !connection.twilio_phone_number_sid) {
+    return { error: "This number isn't fully connected yet." };
+  }
+
+  const { data: existing } = await supabase
+    .from("toll_free_verifications")
+    .select("id, status")
+    .eq("phone_connection_id", phoneConnectionId)
+    .maybeSingle();
+
+  if (existing?.status === "pending") {
+    return { error: "A verification is already pending review for this number — wait for Twilio's decision before submitting again." };
+  }
+  if (existing?.status === "approved") {
+    return { error: "This number is already approved for SMS." };
+  }
+
+  let result;
+  try {
+    result = await submitTollFreeVerification({
+      tollFreePhoneNumberSid: connection.twilio_phone_number_sid,
+      businessName: input.businessName,
+      businessStreetAddress: input.businessStreetAddress,
+      businessCity: input.businessCity,
+      businessStateRegion: input.businessStateRegion,
+      businessPostalCode: input.businessPostalCode,
+      businessCountry: "US",
+      website: input.website,
+      useCaseSummary: input.useCaseSummary,
+      contactFirstName: input.contactFirstName,
+      contactLastName: input.contactLastName,
+      contactEmail: input.contactEmail,
+      contactPhone: input.contactPhone,
+      notificationEmail: input.contactEmail,
+    });
+  } catch (err) {
+    console.error("[submitVerification] Twilio submission failed:", err);
+    return { error: "Twilio couldn't accept this submission. Check your details and try again." };
+  }
+
+  const row = {
+    business_id: membership.businessId,
+    phone_connection_id: phoneConnectionId,
+    twilio_verification_sid: result.sid,
+    status: result.status,
+    rejection_reason: result.rejectionReason,
+    business_name: input.businessName,
+    business_street_address: input.businessStreetAddress,
+    business_city: input.businessCity,
+    business_state_region: input.businessStateRegion,
+    business_postal_code: input.businessPostalCode,
+    business_country: "US",
+    website: input.website,
+    use_case_summary: input.useCaseSummary,
+    contact_first_name: input.contactFirstName,
+    contact_last_name: input.contactLastName,
+    contact_email: input.contactEmail,
+    contact_phone: input.contactPhone,
+    notification_email: input.contactEmail,
+    submitted_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = existing
+    ? await supabase.from("toll_free_verifications").update(row).eq("id", existing.id)
+    : await supabase.from("toll_free_verifications").insert(row);
+
+  if (error) {
+    console.error("[submitVerification] db write failed:", error);
+    return {
+      error:
+        "Submitted to Twilio (verification SID " +
+        result.sid +
+        "), but saving it here failed — contact support rather than submitting again.",
+    };
+  }
+
+  revalidatePath("/integrations");
+  return undefined;
+}

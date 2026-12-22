@@ -9,7 +9,7 @@ import {
   getNumberPurchaseQuote,
   type PhoneStatus,
 } from "@/lib/actions/phone";
-import type { AvailableNumber, UsNumberPricing } from "@/lib/twilio";
+import type { AvailableNumber, UsNumberPricing, UsNumberType } from "@/lib/twilio";
 import { WebCallTest } from "./web-call-test";
 import { UpgradePopup } from "@/components/upgrade-popup";
 import type { PlanId } from "@/lib/plans";
@@ -22,10 +22,12 @@ function formatPhoneNumber(e164: string): string {
 
 function PurchaseConfirm({
   number,
+  numberType,
   onCancel,
   onPurchased,
 }: {
   number: AvailableNumber;
+  numberType: UsNumberType;
   onCancel: () => void;
   onPurchased: () => void;
 }) {
@@ -35,14 +37,14 @@ function PurchaseConfirm({
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    getNumberPurchaseQuote().then(setQuote);
-  }, []);
+    getNumberPurchaseQuote(numberType).then(setQuote);
+  }, [numberType]);
 
   function handleConfirm() {
     if (!quote || "error" in quote) return;
     setError(null);
     startTransition(async () => {
-      const res = await claimNumber(number.phoneNumber, quote.monthlyRental);
+      const res = await claimNumber(number.phoneNumber, quote.monthlyRental, numberType);
       if (res?.error) {
         if (res.planLimit) {
           setUpgradePlanLimit(res.planLimit);
@@ -69,6 +71,12 @@ function PurchaseConfirm({
         <p className="sub">
           <b>${quote.monthlyRental.toFixed(2)}/month</b> rental, plus <b>${quote.perMinuteInbound.toFixed(4)}/minute</b>{" "}
           for inbound calls — billed to the Twilio account on file. This purchase is immediate and real.
+        </p>
+      )}
+      {numberType === "tollfree" && (
+        <p className="sub" style={{ marginTop: 6 }}>
+          Calls work immediately once connected. Texting from this number needs a separate SMS verification step —
+          you can submit that from the phone numbers list below after purchase.
         </p>
       )}
       {error && (
@@ -99,6 +107,7 @@ function PurchaseConfirm({
 
 export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
   const [open, setOpen] = useState(false);
+  const [numberType, setNumberType] = useState<UsNumberType>("local");
   const [areaCode, setAreaCode] = useState("");
   const [results, setResults] = useState<AvailableNumber[] | null>(null);
   const [confirming, setConfirming] = useState<AvailableNumber | null>(null);
@@ -109,7 +118,7 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
     setError(null);
     setConfirming(null);
     startTransition(async () => {
-      const res = await searchNumbers(areaCode);
+      const res = await searchNumbers(areaCode, numberType);
       if ("error" in res) {
         setError(res.error);
         setResults(null);
@@ -202,20 +211,48 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
       {open && (
         <div className="card soft" style={{ padding: 16, marginTop: 4 }}>
           <p className="sub" style={{ marginBottom: 10 }}>
-            Search for a US number by area code. This only looks up what&apos;s
-            available — nothing is purchased until you confirm a specific
-            number and its price on the next step.
+            Search for a US number. This only looks up what&apos;s available —
+            nothing is purchased until you confirm a specific number and its
+            price on the next step.
           </p>
+          <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+            <label className="row" style={{ gap: 4 }}>
+              <input
+                type="radio"
+                name="numberType"
+                checked={numberType === "local"}
+                onChange={() => {
+                  setNumberType("local");
+                  setResults(null);
+                }}
+              />
+              Local
+            </label>
+            <label className="row" style={{ gap: 4 }}>
+              <input
+                type="radio"
+                name="numberType"
+                checked={numberType === "tollfree"}
+                onChange={() => {
+                  setNumberType("tollfree");
+                  setResults(null);
+                }}
+              />
+              Toll-free — for SMS
+            </label>
+          </div>
           <div className="row" style={{ gap: 8 }}>
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="e.g. 415"
-              maxLength={3}
-              value={areaCode}
-              onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, ""))}
-              style={{ width: 90 }}
-            />
+            {numberType === "local" && (
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="e.g. 415"
+                maxLength={3}
+                value={areaCode}
+                onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, ""))}
+                style={{ width: 90 }}
+              />
+            )}
             <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending}>
               Search
             </button>
@@ -253,6 +290,7 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
           {confirming && (
             <PurchaseConfirm
               number={confirming}
+              numberType={numberType}
               onCancel={() => setConfirming(null)}
               onPurchased={() => {
                 setConfirming(null);

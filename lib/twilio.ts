@@ -60,15 +60,24 @@ export type AvailableNumber = {
   capabilities: { voice: boolean; sms: boolean; mms: boolean };
 };
 
+export type UsNumberType = "local" | "tollfree";
+
 // Read-only — no cost, no account mutation. Safe to call freely to populate
-// a "choose a number" UI before any purchase decision is made.
+// a "choose a number" UI before any purchase decision is made. numberType
+// picks which Twilio search endpoint to hit — toll-free numbers come from a
+// separate pool and are what the toll-free SMS verification flow requires.
 export async function searchAvailableUsNumbers(opts: {
   areaCode?: string;
   region?: string;
+  numberType?: UsNumberType;
 }): Promise<AvailableNumber[]> {
   const params = new URLSearchParams({ VoiceEnabled: "true", SmsEnabled: "true" });
-  if (opts.areaCode) params.set("AreaCode", opts.areaCode);
+  const isTollFree = opts.numberType === "tollfree";
+  // Toll-free numbers aren't organized by area code — Twilio's TollFree
+  // search endpoint doesn't accept that param, only Local does.
+  if (opts.areaCode && !isTollFree) params.set("AreaCode", opts.areaCode);
   if (opts.region) params.set("InRegion", opts.region);
+  const path = isTollFree ? "TollFree" : "Local";
   const res = await twilioFetch<{
     available_phone_numbers: Array<{
       phone_number: string;
@@ -78,7 +87,7 @@ export async function searchAvailableUsNumbers(opts: {
       iso_country: string;
       capabilities: { voice: boolean; SMS: boolean; MMS: boolean };
     }>;
-  }>(`/AvailablePhoneNumbers/US/Local.json?${params.toString()}`);
+  }>(`/AvailablePhoneNumbers/US/${path}.json?${params.toString()}`);
 
   return res.available_phone_numbers.map((n) => ({
     phoneNumber: n.phone_number,
@@ -100,10 +109,13 @@ export type UsNumberPricing = {
   currency: string;
 };
 
-// Twilio's own live pricing (free, read-only) for a US local number — real
-// numbers so a purchase-confirmation screen can show the actual monthly
-// rental and per-minute inbound rate instead of a guessed figure.
-export async function getUsLocalNumberPricing(): Promise<UsNumberPricing> {
+// Twilio's own live pricing (free, read-only) for a US number — real numbers
+// so a purchase-confirmation screen can show the actual monthly rental and
+// per-minute inbound rate instead of a guessed figure. numberType picks
+// which row to read out of the same two pricing responses (both local and
+// toll-free prices are always present in them).
+export async function getUsNumberPricing(numberType: UsNumberType = "local"): Promise<UsNumberPricing> {
+  const twilioPriceKey = numberType === "tollfree" ? "toll free" : "local";
   const [numbers, voice] = await Promise.all([
     fetch("https://pricing.twilio.com/v1/PhoneNumbers/Countries/US", {
       headers: { Authorization: basicAuthHeader() },
@@ -114,13 +126,19 @@ export async function getUsLocalNumberPricing(): Promise<UsNumberPricing> {
       cache: "no-store",
     }).then((r) => r.json()),
   ]);
-  const local = numbers.phone_number_prices?.find((p: { number_type: string }) => p.number_type === "local");
-  const inbound = voice.inbound_call_prices?.find((p: { number_type: string }) => p.number_type === "local");
+  const priced = numbers.phone_number_prices?.find((p: { number_type: string }) => p.number_type === twilioPriceKey);
+  const inbound = voice.inbound_call_prices?.find((p: { number_type: string }) => p.number_type === twilioPriceKey);
   return {
-    monthlyRental: Number(local?.current_price ?? 1.15),
+    monthlyRental: Number(priced?.current_price ?? (numberType === "tollfree" ? 2.15 : 1.15)),
     perMinuteInbound: Number(inbound?.current_price ?? 0.0085),
     currency: numbers.price_unit ?? "USD",
   };
+}
+
+// Kept so existing call sites (claimNumber's price re-verification) keep
+// compiling unchanged — equivalent to getUsNumberPricing("local").
+export async function getUsLocalNumberPricing(): Promise<UsNumberPricing> {
+  return getUsNumberPricing("local");
 }
 
 export type PurchasedNumber = {
@@ -136,7 +154,7 @@ export type PurchasedNumber = {
 // call once that decision is made, not a TODO.
 export async function purchasePhoneNumber(
   phoneNumber: string,
-  opts: { voiceWebhookUrl: string; statusCallbackUrl: string },
+  opts: { voiceWebhookUrl: string; statusCallbackUrl: string; smsWebhookUrl: string },
 ): Promise<PurchasedNumber> {
   const body = new URLSearchParams({
     PhoneNumber: phoneNumber,
@@ -144,6 +162,8 @@ export async function purchasePhoneNumber(
     VoiceMethod: "POST",
     StatusCallback: opts.statusCallbackUrl,
     StatusCallbackMethod: "POST",
+    SmsUrl: opts.smsWebhookUrl,
+    SmsMethod: "POST",
   });
   const res = await twilioFetch<{
     sid: string;
@@ -161,13 +181,15 @@ export async function purchasePhoneNumber(
 // once a number exists, e.g. if the webhook URL changes between deploys.
 export async function updateNumberVoiceWebhook(
   phoneNumberSid: string,
-  opts: { voiceWebhookUrl: string; statusCallbackUrl: string },
+  opts: { voiceWebhookUrl: string; statusCallbackUrl: string; smsWebhookUrl: string },
 ): Promise<void> {
   const body = new URLSearchParams({
     VoiceUrl: opts.voiceWebhookUrl,
     VoiceMethod: "POST",
     StatusCallback: opts.statusCallbackUrl,
     StatusCallbackMethod: "POST",
+    SmsUrl: opts.smsWebhookUrl,
+    SmsMethod: "POST",
   });
   await twilioFetch(`/IncomingPhoneNumbers/${phoneNumberSid}.json`, {
     method: "POST",
@@ -239,6 +261,117 @@ export async function sendSms(opts: {
     body: body.toString(),
   });
   return { sid: res.sid, status: res.status };
+}
+
+const MESSAGING_BASE_URL = "https://messaging.twilio.com/v1";
+
+export type TollFreeVerificationSubmission = {
+  tollFreePhoneNumberSid: string;
+  businessName: string;
+  businessStreetAddress: string;
+  businessCity: string;
+  businessStateRegion: string;
+  businessPostalCode: string;
+  businessCountry: string;
+  website: string;
+  useCaseSummary: string;
+  contactFirstName: string;
+  contactLastName: string;
+  contactEmail: string;
+  contactPhone: string;
+  notificationEmail: string;
+};
+
+export type TollFreeVerificationStatus = "pending" | "approved" | "rejected" | "action_required";
+
+export type TollFreeVerificationResult = {
+  sid: string;
+  status: TollFreeVerificationStatus;
+  rejectionReason: string | null;
+};
+
+// Maps Twilio's own toll-free verification status strings to the smaller
+// set this app displays/stores. Twilio's documented values are
+// "pending-review", "in-review", "twilio-approved", "twilio-rejected" — an
+// unrecognized value is treated as "action_required" rather than silently
+// defaulting to "pending", so a real status we don't already know about
+// surfaces for a human to look at rather than hiding behind "still waiting."
+function mapTollFreeStatus(raw: string): TollFreeVerificationStatus {
+  if (raw === "pending-review" || raw === "in-review") return "pending";
+  if (raw === "twilio-approved") return "approved";
+  if (raw === "twilio-rejected") return "rejected";
+  return "action_required";
+}
+
+// Submits a business's genuine details for Twilio's toll-free SMS
+// verification (https://www.twilio.com/docs/messaging/compliance/toll-free/api-submission)
+// — this is the compliance step that unblocks SMS sending from an already-
+// purchased toll-free number. Requires no Tax ID, unlike A2P 10DLC Brand
+// registration. Real submission, not a draft — only call this once the
+// business has confirmed its own details are accurate.
+export async function submitTollFreeVerification(
+  opts: TollFreeVerificationSubmission,
+): Promise<TollFreeVerificationResult> {
+  const body = new URLSearchParams({
+    TollfreePhoneNumberSid: opts.tollFreePhoneNumberSid,
+    BusinessName: opts.businessName,
+    BusinessStreetAddress: opts.businessStreetAddress,
+    BusinessCity: opts.businessCity,
+    BusinessStateProvinceRegion: opts.businessStateRegion,
+    BusinessPostalCode: opts.businessPostalCode,
+    BusinessCountry: opts.businessCountry,
+    BusinessWebsite: opts.website,
+    UseCaseCategories: "CUSTOMER_CARE",
+    UseCaseSummary: opts.useCaseSummary,
+    ProductionMessageSample: opts.useCaseSummary,
+    OptInImageUrls: opts.website,
+    OptInType: "VERBAL",
+    MessageVolume: "10",
+    BusinessContactFirstName: opts.contactFirstName,
+    BusinessContactLastName: opts.contactLastName,
+    BusinessContactEmail: opts.contactEmail,
+    BusinessContactPhone: opts.contactPhone,
+    NotificationEmail: opts.notificationEmail,
+  });
+  const res = await fetch(`${MESSAGING_BASE_URL}/Tollfree/Verifications`, {
+    method: "POST",
+    headers: {
+      Authorization: basicAuthHeader(),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: body.toString(),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => "");
+    throw new Error(`Twilio POST Tollfree/Verifications failed: ${res.status} ${errBody}`);
+  }
+  const data = (await res.json()) as { sid: string; status: string; rejection_reason?: string | null };
+  return {
+    sid: data.sid,
+    status: mapTollFreeStatus(data.status),
+    rejectionReason: data.rejection_reason ?? null,
+  };
+}
+
+// Read-only live status check — call this to refresh a verification that's
+// still "pending" rather than trusting a cached status, since approval
+// happens asynchronously on Twilio's side with no webhook this app relies on.
+export async function getTollFreeVerificationStatus(verificationSid: string): Promise<TollFreeVerificationResult> {
+  const res = await fetch(`${MESSAGING_BASE_URL}/Tollfree/Verifications/${verificationSid}`, {
+    headers: { Authorization: basicAuthHeader() },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => "");
+    throw new Error(`Twilio GET Tollfree/Verifications failed: ${res.status} ${errBody}`);
+  }
+  const data = (await res.json()) as { sid: string; status: string; rejection_reason?: string | null };
+  return {
+    sid: data.sid,
+    status: mapTollFreeStatus(data.status),
+    rejectionReason: data.rejection_reason ?? null,
+  };
 }
 
 // Twilio signs every webhook request with HMAC-SHA1, keyed with the Auth

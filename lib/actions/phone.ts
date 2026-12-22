@@ -26,9 +26,10 @@ import { formatNowInTimeZone } from "@/lib/timezone";
 import {
   searchAvailableUsNumbers,
   purchasePhoneNumber,
-  getUsLocalNumberPricing,
+  getUsNumberPricing,
   type AvailableNumber,
   type UsNumberPricing,
+  type UsNumberType,
 } from "@/lib/twilio";
 import { buildAgentPrompt, type PromptBusinessRow } from "@/lib/retell-prompt";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
@@ -304,16 +305,19 @@ export async function disconnectRetellAgent(): Promise<ActionState> {
 
 export async function searchNumbers(
   areaCode: string,
+  numberType: UsNumberType = "local",
 ): Promise<AvailableNumber[] | { error: string }> {
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {
     return { error: "Only the business owner can look for a phone number." };
   }
-  if (!/^\d{3}$/.test(areaCode)) {
+  // Toll-free numbers aren't searched by area code — only validate the code
+  // when actually searching local numbers.
+  if (numberType === "local" && !/^\d{3}$/.test(areaCode)) {
     return { error: "Enter a 3-digit US area code." };
   }
   try {
-    return await searchAvailableUsNumbers({ areaCode });
+    return await searchAvailableUsNumbers({ areaCode, numberType });
   } catch (err) {
     console.error("[searchNumbers] Twilio search failed:", err);
     return { error: "Couldn't search Twilio for numbers right now." };
@@ -322,9 +326,11 @@ export async function searchNumbers(
 
 // Free, read-only — real current Twilio pricing to show on a purchase
 // confirmation screen before the user commits to anything.
-export async function getNumberPurchaseQuote(): Promise<UsNumberPricing | { error: string }> {
+export async function getNumberPurchaseQuote(
+  numberType: UsNumberType = "local",
+): Promise<UsNumberPricing | { error: string }> {
   try {
-    return await getUsLocalNumberPricing();
+    return await getUsNumberPricing(numberType);
   } catch (err) {
     console.error("[getNumberPurchaseQuote] Twilio pricing lookup failed:", err);
     return { error: "Couldn't reach Twilio for current pricing." };
@@ -359,6 +365,7 @@ export type ClaimNumberState = { error: string; planLimit?: { currentPlanId: Pla
 export async function claimNumber(
   phoneNumber: string,
   confirmedMonthlyRental: number,
+  numberType: UsNumberType = "local",
 ): Promise<ClaimNumberState> {
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {
@@ -379,7 +386,7 @@ export async function claimNumber(
 
   let livePricing;
   try {
-    livePricing = await getUsLocalNumberPricing();
+    livePricing = await getUsNumberPricing(numberType);
   } catch (err) {
     console.error("[claimNumber] pricing re-check failed:", err);
     return { error: "Couldn't confirm current pricing with Twilio. No charge has been made — try again." };
@@ -414,6 +421,7 @@ export async function claimNumber(
       business_id: membership.businessId,
       phone_number: phoneNumber,
       status: "connecting",
+      number_type: numberType,
     })
     .select("id")
     .single();
@@ -431,6 +439,7 @@ export async function claimNumber(
     purchased = await purchasePhoneNumber(phoneNumber, {
       voiceWebhookUrl: `${appUrl}/api/webhooks/twilio/voice`,
       statusCallbackUrl: `${appUrl}/api/webhooks/twilio/status`,
+      smsWebhookUrl: `${appUrl}/api/webhooks/twilio/sms`,
     });
   } catch (err) {
     console.error("[claimNumber] Twilio purchase failed:", err);

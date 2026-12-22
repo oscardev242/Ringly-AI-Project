@@ -3,10 +3,12 @@ import { getCurrentMembership } from "@/lib/current-business";
 import { getPhoneStatus } from "@/lib/actions/phone";
 import { getRetellConnectionStatus } from "@/lib/actions/retell-connection";
 import { listBusinessPhoneConnections } from "@/lib/actions/phone-connections";
+import { getForwardingSetup } from "@/lib/actions/phone-forwarding";
 import { listBusinessAgents } from "@/lib/actions/agents";
 import { PhoneConnectPanel } from "./phone-connect";
 import { RetellConnectionCard } from "./retell-connection-card";
 import { PhoneNumbersPanel } from "./phone-numbers";
+import { ExistingNumberForwardingPanel } from "./existing-number-forwarding";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
@@ -65,12 +67,14 @@ export default async function IntegrationsPage() {
       ? { connected: false as const, error: retellStatusResult.error, isAuthError: false, isRateLimited: false }
       : retellStatusResult;
 
-  const [connectionsResult, agentsResult] = await Promise.all([
+  const [connectionsResult, agentsResult, forwardingResult] = await Promise.all([
     listBusinessPhoneConnections(),
     listBusinessAgents(),
+    getForwardingSetup(),
   ]);
   const connections = "error" in connectionsResult ? [] : connectionsResult;
   const agents = "error" in agentsResult ? [] : agentsResult;
+  const forwardingSetup = "error" in forwardingResult ? { businessPhone: null, targets: [] } : forwardingResult;
 
   if (membership) {
     const supabase = await createClient();
@@ -102,6 +106,7 @@ export default async function IntegrationsPage() {
       </div>
       <div className="g2">
         <RetellConnectionCard initial={retellStatus} />
+        <ExistingNumberForwardingPanel setup={forwardingSetup} />
         <section className="card">
           <h2>Phone and text</h2>
           <PhoneConnectPanel status={phoneStatus} />
