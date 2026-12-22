@@ -411,12 +411,15 @@ function JobRemindersFields({
         <span>Remind this many minutes before the appointment (comma-separated for multiple)</span>
         <input
           value={intervalsText}
-          placeholder="1440, 120"
+          placeholder="1440"
           disabled={!canManage}
           onChange={(e) => setIntervalsText(e.target.value)}
         />
       </label>
-      <p className="sub">Example: 1440, 120 reminds 24 hours and 2 hours before.</p>
+      <p className="sub">
+        1440 minutes = 24 hours before — the default. Add more, comma-separated (e.g. 1440, 120 for 24 hours and 2
+        hours before), if you want extra reminders too.
+      </p>
       <label className="field">
         <span>Message template</span>
         <textarea

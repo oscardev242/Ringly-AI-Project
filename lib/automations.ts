@@ -26,7 +26,7 @@ export type SmsFollowUpConfig = {
 };
 
 export type JobReminderConfig = {
-  intervalsMinutes: number[]; // e.g. [1440, 120] = 24h and 2h before
+  intervalsMinutes: number[]; // e.g. [1440] = 24h before; a business can add more, not seasonal/maintenance reminders
   template: string;
 };
 
@@ -75,7 +75,7 @@ export const AUTOMATION_DEFAULTS: AutomationConfigMap = {
       "Hi, this is {business_name} — sorry we missed your call. Call us back any time, or reply here and we'll get back to you.",
   },
   job_reminders: {
-    intervalsMinutes: [1440, 120],
+    intervalsMinutes: [1440],
     template: "Reminder from {business_name}: your appointment is {appointment_time} on {appointment_date}.",
   },
   post_service_follow_up: {
@@ -111,7 +111,7 @@ export const AUTOMATION_META: Record<AutomationType, { label: string; descriptio
   },
   job_reminders: {
     label: "Job reminders",
-    description: "Reminds customers by text before their booked appointment, at the intervals you choose.",
+    description: "Texts customers 24 hours before their booked appointment. Add more reminder times if you want.",
   },
   post_service_follow_up: {
     label: "Post-service follow-up",
