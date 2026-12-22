@@ -1,11 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { getAvailableVoices, getPhoneStatus, getPremiumVoiceCatalog } from "@/lib/actions/phone";
-import { listBusinessAgents, listImportableAgents } from "@/lib/actions/agents";
+import { listBusinessAgents } from "@/lib/actions/agents";
 import { getBusinessPlanId } from "@/lib/plan-limits";
 import { canCreateCustomVoiceAgent, minimumPlanFor } from "@/lib/entitlements";
 import { AiReceptionistClient } from "./ai-receptionist-client";
-import { AgentLibrary } from "./agent-library";
 import { ProVoiceStudio } from "./pro-voice-studio";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
@@ -22,17 +21,15 @@ export default async function AiReceptionistPage() {
     .eq("id", membership?.businessId ?? "")
     .maybeSingle();
 
-  const [voicesResult, phoneStatus, agentsResult, importableResult, premiumVoicesResult] = await Promise.all([
+  const [voicesResult, phoneStatus, agentsResult, premiumVoicesResult] = await Promise.all([
     getAvailableVoices(),
     getPhoneStatus(),
     listBusinessAgents(),
-    listImportableAgents(),
     getPremiumVoiceCatalog(),
   ]);
   const voices = "error" in voicesResult ? [] : voicesResult;
   const agentActive = !("error" in phoneStatus) && phoneStatus.agentStatus === "active";
   const agents = "error" in agentsResult ? [] : agentsResult;
-  const importable = "error" in importableResult ? [] : importableResult;
   const premiumVoices = "error" in premiumVoicesResult ? [] : premiumVoicesResult;
 
   const planId = membership ? await getBusinessPlanId(supabase, membership.businessId) : "free";
@@ -142,15 +139,6 @@ export default async function AiReceptionistPage() {
         )}
       </section>
 
-      <AgentLibrary
-        initialAgents={agents}
-        initialImportable={importable}
-        voices={voices}
-        allowCustomAgents={allowCustomAgents}
-        currentPlanId={planId}
-        customAgentMinPlan={customAgentMinPlan}
-        activeAgentId={activeAgentId}
-      />
       <AiReceptionistClient
         businessName={businessName}
         greeting={`Hi! This is ${businessName}. How can I help you today?`}
