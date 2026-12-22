@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   createBuilderAgent,
   listBusinessAgents,
   publishBuilderAgent,
+  setActiveAgentForCalls,
   updateBuilderAgent,
   type BusinessAgentRow,
 } from "@/lib/actions/agents";
@@ -53,7 +55,8 @@ function fieldsFrom(
 type Fields = ReturnType<typeof fieldsFrom>;
 
 function isVoiceProfile(a: BusinessAgentRow): boolean {
-  return Boolean(a.config && (a.config as AgentBuilderConfig).kind === "builder");
+  const c = a.config as AgentBuilderConfig | null;
+  return Boolean(c && c.kind === "builder" && !c.standardVoiceSlot);
 }
 
 export function ProVoiceStudio({
@@ -62,14 +65,21 @@ export function ProVoiceStudio({
   allowed,
   currentPlanId,
   minPlanId,
+  activeAgentId,
 }: {
   initialAgents: BusinessAgentRow[];
   premiumVoices: PremiumVoiceOption[];
   allowed: boolean;
   currentPlanId: PlanId;
   minPlanId: PlanId;
+  activeAgentId: string | null;
 }) {
+  const router = useRouter();
   const [agents, setAgents] = useState(() => initialAgents.filter(isVoiceProfile));
+  // Same staleness fix as AgentLibrary — a router.refresh() triggered by
+  // Standard voices or Agent Library picking a different active agent should
+  // still reach this already-mounted component's profile list and tabs.
+  useEffect(() => setAgents(initialAgents.filter(isVoiceProfile)), [initialAgents]);
   const defaultVoice = premiumVoices[0];
   const [selectedId, setSelectedId] = useState<string | null>(agents[0]?.id ?? null);
   const selected = agents.find((a) => a.id === selectedId) ?? null;
@@ -151,11 +161,18 @@ export function ProVoiceStudio({
           setError(publishRes.error);
           return;
         }
+        const activeRes = await setActiveAgentForCalls(rowId);
+        if (activeRes && "error" in activeRes) {
+          setAgents(refreshed);
+          setError(activeRes.error);
+          return;
+        }
         refreshedResult = await listBusinessAgents();
         if (!("error" in refreshedResult)) refreshed = refreshedResult.filter(isVoiceProfile);
       }
       setAgents(refreshed);
       if (rowId) setSelectedId(rowId);
+      if (publish) router.refresh();
     });
   }
 
@@ -225,8 +242,9 @@ export function ProVoiceStudio({
                 }}
               >
                 <b>{a.name ?? "Untitled profile"}</b>
+                {a.id === activeAgentId && <span className="chip ok" style={{ marginLeft: 6 }}>In use</span>}
                 <br />
-                <span className="sub">Voice: {a.voiceId && premiumVoices.find((v) => v.voiceId === a.voiceId)?.name || "Custom"}</span>
+                <span className="sub">Voice: {(a.voiceId && premiumVoices.find((v) => v.voiceId === a.voiceId)?.name) || "Custom"}</span>
               </button>
             ))}
           </div>
@@ -439,7 +457,7 @@ export function ProVoiceStudio({
           <span className="sub">
             {!allowed
               ? "Look around freely. Saving needs the Pro plan."
-              : selected?.isPublished
+              : selected?.id === activeAgentId
                 ? "This profile is in use on calls."
                 : "This profile isn't in use yet."}
           </span>

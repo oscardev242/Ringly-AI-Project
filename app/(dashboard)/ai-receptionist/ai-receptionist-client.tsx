@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { WebCallTest } from "../integrations/web-call-test";
 import type { RetellVoice } from "@/lib/retell";
-import type { BusinessAgentRow } from "@/lib/actions/agents";
+import { useStandardVoice, type BusinessAgentRow } from "@/lib/actions/agents";
 import type { PremiumVoiceOption } from "@/lib/actions/phone";
 import type { PlanId } from "@/lib/plans";
 import { ProVoiceStudio } from "./pro-voice-studio";
@@ -20,6 +21,7 @@ export function AiReceptionistClient({
   closesAt,
   voices,
   agentActive,
+  activeVoiceId,
   proVoiceStudio,
 }: {
   businessName: string;
@@ -28,23 +30,42 @@ export function AiReceptionistClient({
   closesAt: string;
   voices: RetellVoice[];
   agentActive: boolean;
+  activeVoiceId: string | null;
   proVoiceStudio: {
     initialAgents: BusinessAgentRow[];
     premiumVoices: PremiumVoiceOption[];
     allowed: boolean;
     currentPlanId: PlanId;
     minPlanId: PlanId;
+    activeAgentId: string | null;
   };
 }) {
+  const router = useRouter();
   const [tone, setTone] = useState<Tone>("Friendly");
   const [words, setWords] = useState(DEFAULT_WORDS);
   const [newWord, setNewWord] = useState("");
-  const [voiceId, setVoiceId] = useState(voices[0]?.voice_id ?? "");
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
+  const [switchingVoiceId, setSwitchingVoiceId] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [, startVoiceTransition] = useTransition();
   const [aroundClock, setAroundClock] = useState(false);
   const [opens, setOpens] = useState(opensAt);
   const [closes, setCloses] = useState(closesAt);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  function useStandard(v: RetellVoice) {
+    setVoiceError(null);
+    setSwitchingVoiceId(v.voice_id);
+    startVoiceTransition(async () => {
+      const res = await useStandardVoice(v.voice_id, v.voice_name);
+      setSwitchingVoiceId(null);
+      if (res && "error" in res) {
+        setVoiceError(res.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
 
   function playVoice(v: RetellVoice) {
     if (!v.preview_audio_url) return;
@@ -129,21 +150,27 @@ export function AiReceptionistClient({
                     </span>
                   </div>
                   <div className="row">
-                    {voiceId === v.voice_id ? (
+                    {activeVoiceId === v.voice_id ? (
                       <span className="chip ok">In use</span>
                     ) : (
                       <button
                         className="btn soft"
                         type="button"
-                        onClick={() => setVoiceId(v.voice_id)}
+                        disabled={switchingVoiceId === v.voice_id}
+                        onClick={() => useStandard(v)}
                       >
-                        Use
+                        {switchingVoiceId === v.voice_id ? "Using…" : "Use"}
                       </button>
                     )}
                   </div>
                 </div>
               ))}
             </div>
+          )}
+          {voiceError && (
+            <p className="err" role="alert" style={{ marginTop: 10 }}>
+              {voiceError}
+            </p>
           )}
         </section>
 
@@ -153,6 +180,7 @@ export function AiReceptionistClient({
           allowed={proVoiceStudio.allowed}
           currentPlanId={proVoiceStudio.currentPlanId}
           minPlanId={proVoiceStudio.minPlanId}
+          activeAgentId={proVoiceStudio.activeAgentId}
         />
 
         <section className="card">

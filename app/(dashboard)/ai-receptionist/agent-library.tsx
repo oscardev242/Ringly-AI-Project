@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   createBuilderAgent,
   deleteBuilderAgent,
@@ -9,6 +10,7 @@ import {
   listBusinessAgents,
   listImportableAgents,
   publishBuilderAgent,
+  setActiveAgentForCalls,
   updateBuilderAgent,
   type BusinessAgentRow,
 } from "@/lib/actions/agents";
@@ -213,10 +215,14 @@ function AgentRow({
   agent,
   voices,
   onChanged,
+  isActive,
+  onUseForCalls,
 }: {
   agent: BusinessAgentRow;
   voices: RetellVoice[];
   onChanged: () => void;
+  isActive: boolean;
+  onUseForCalls: () => Promise<{ error: string } | undefined>;
 }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -257,6 +263,7 @@ function AgentRow({
       </span>
       <div>
         <b>{agent.name ?? "Untitled agent"}</b>
+        {isActive && <span className="chip ok" style={{ marginLeft: 6 }}>In use</span>}
         <br />
         <span className="sub">
           {agent.status === "error"
@@ -267,6 +274,11 @@ function AgentRow({
         </span>
       </div>
       <div className="row">
+        {!isActive && (
+          <button className="btn soft" type="button" disabled={isPending} onClick={() => run(onUseForCalls)}>
+            Use for calls
+          </button>
+        )}
         <button className="btn soft" type="button" disabled={isPending} onClick={() => setEditing(true)}>
           Edit
         </button>
@@ -372,6 +384,7 @@ export function AgentLibrary({
   allowCustomAgents,
   currentPlanId,
   customAgentMinPlan,
+  activeAgentId,
 }: {
   initialAgents: BusinessAgentRow[];
   initialImportable: ImportableAgent[];
@@ -379,9 +392,17 @@ export function AgentLibrary({
   allowCustomAgents: boolean;
   currentPlanId: PlanId;
   customAgentMinPlan: PlanId;
+  activeAgentId: string | null;
 }) {
+  const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
   const [importable, setImportable] = useState(initialImportable);
+  // initialAgents/initialImportable only seed state on mount — a plain prop
+  // change (e.g. another section's router.refresh() after switching which
+  // agent is active) wouldn't otherwise reach this already-mounted
+  // component, leaving it showing stale data until its own refresh() runs.
+  useEffect(() => setAgents(initialAgents), [initialAgents]);
+  useEffect(() => setImportable(initialImportable), [initialImportable]);
   const [creating, setCreating] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [, startTransition] = useTransition();
@@ -392,6 +413,7 @@ export function AgentLibrary({
       if (!("error" in agentsRes)) setAgents(agentsRes);
       if (!("error" in importableRes)) setImportable(importableRes);
     });
+    router.refresh();
   }
 
   return (
@@ -431,7 +453,14 @@ export function AgentLibrary({
       ) : (
         <div className="rows">
           {agents.map((a) => (
-            <AgentRow key={a.id} agent={a} voices={voices} onChanged={refresh} />
+            <AgentRow
+              key={a.id}
+              agent={a}
+              voices={voices}
+              onChanged={refresh}
+              isActive={a.id === activeAgentId}
+              onUseForCalls={() => setActiveAgentForCalls(a.id)}
+            />
           ))}
         </div>
       )}

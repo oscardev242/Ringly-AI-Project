@@ -352,6 +352,130 @@ export async function deleteBuilderAgent(agentRowId: string): Promise<ActionStat
   return undefined;
 }
 
+// Wires a specific agent row as the ONE receptionist that actually answers
+// real calls — "only one type of receptionist in use at a time" means
+// exactly this FK, not a UI convention. phone_connections.retell_agent_id is
+// what app/api/webhooks/twilio/voice/route.ts reads to pick which Retell
+// agent to register a call against, so pointing every one of this business's
+// phone numbers at the same row is both necessary and sufficient: whichever
+// agent was previously wired stops being used the moment this succeeds,
+// with no separate "deactivate" step required.
+export async function setActiveAgentForCalls(agentRowId: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can change which receptionist is in use." };
+  }
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("retell_agents")
+    .select("id")
+    .eq("id", agentRowId)
+    .eq("business_id", membership.businessId)
+    .maybeSingle();
+  if (!row) return { error: "Agent not found." };
+
+  const { error } = await supabase
+    .from("phone_connections")
+    .update({ retell_agent_id: agentRowId })
+    .eq("business_id", membership.businessId);
+  if (error) {
+    console.error("[setActiveAgentForCalls] update failed:", error);
+    return { error: "Couldn't switch the active receptionist. Try again." };
+  }
+
+  revalidatePath("/ai-receptionist");
+  revalidatePath("/integrations");
+  return undefined;
+}
+
+// A JSON marker (not a dedicated column) on the one retell_agents row that
+// backs "Standard voices" — every plan gets exactly one of these, found or
+// created the first time a Standard voice is picked, reused afterward.
+// Deliberately NOT routed through createBuilderAgent/updateBuilderAgent:
+// those are gated by canCreateCustomVoiceAgent (Pro+ only), but picking a
+// free, every-plan Standard voice is not the "custom voice agent" feature.
+const STANDARD_VOICE_MARKER = { standardVoiceSlot: true } as const;
+
+export async function useStandardVoice(voiceId: string, voiceName: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only the business owner can change the receptionist's voice." };
+  }
+  if (!voiceId) return { error: "Choose a voice first." };
+
+  const supabase = await createClient();
+  const { data: existingRows } = await supabase
+    .from("retell_agents")
+    .select("id, retell_agent_id, retell_llm_id, config")
+    .eq("business_id", membership.businessId);
+  const existing = (existingRows ?? []).find(
+    (r) => (r.config as Record<string, unknown> | null)?.standardVoiceSlot === true,
+  );
+
+  if (existing && existing.retell_agent_id) {
+    try {
+      await updateAgent(existing.retell_agent_id, { voiceId });
+    } catch (err) {
+      console.error("[useStandardVoice] updateAgent failed:", err);
+      return { error: "Couldn't update the voice with Retell. Try again." };
+    }
+    const { error } = await supabase
+      .from("retell_agents")
+      .update({ voice_id: voiceId, config: { ...((existing.config as object) ?? {}), voiceId, voiceName } })
+      .eq("id", existing.id);
+    if (error) {
+      console.error("[useStandardVoice] db update failed:", error);
+      return { error: "Updated Retell, but saving it here failed." };
+    }
+    return setActiveAgentForCalls(existing.id);
+  }
+
+  const config = assembleConfig({ agentName: "Default receptionist", voiceId, voiceName, ...STANDARD_VOICE_MARKER });
+  const prompt = buildPromptFromConfig(config);
+  const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
+
+  let agentId: string;
+  let llmId: string;
+  try {
+    const llm = await createRetellLlm({ generalPrompt: prompt, beginMessage: config.welcomeMessage });
+    const agent = await createAgent({
+      agentName: config.agentName,
+      llmId: llm.llm_id,
+      voiceId: config.voiceId,
+      webhookUrl,
+      postCallAnalysisData: CALL_ANALYSIS_FIELDS,
+    });
+    agentId = agent.agent_id;
+    llmId = llm.llm_id;
+  } catch (err) {
+    console.error("[useStandardVoice] Retell API call failed:", err);
+    return { error: "Couldn't create the agent with Retell. Try again." };
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("retell_agents")
+    .insert({
+      business_id: membership.businessId,
+      retell_agent_id: agentId,
+      retell_llm_id: llmId,
+      voice_id: config.voiceId,
+      name: config.agentName,
+      status: "active",
+      latest_version: 0,
+      is_published: false,
+      config,
+    })
+    .select("id")
+    .single();
+  if (error || !inserted) {
+    console.error("[useStandardVoice] insert failed:", error);
+    return { error: "Created the agent in Retell, but saving it here failed." };
+  }
+
+  return setActiveAgentForCalls(inserted.id);
+}
+
 export async function importExistingAgent(retellAgentId: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {

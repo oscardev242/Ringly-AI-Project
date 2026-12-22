@@ -39,6 +39,33 @@ export default async function AiReceptionistPage() {
   const allowCustomAgents = canCreateCustomVoiceAgent(planId);
   const customAgentMinPlan = minimumPlanFor("customVoiceAgents");
 
+  // The one receptionist actually wired to take real calls — whichever agent
+  // every one of this business's phone numbers currently points at (see
+  // setActiveAgentForCalls). Used purely to drive "in use" display here;
+  // app/api/webhooks/twilio/voice/route.ts is the real source of truth at
+  // call time.
+  let activeAgentId: string | null = null;
+  let activeVoiceId: string | null = null;
+  if (membership) {
+    const { data: activeConn } = await supabase
+      .from("phone_connections")
+      .select("retell_agent_id")
+      .eq("business_id", membership.businessId)
+      .not("retell_agent_id", "is", null)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (activeConn?.retell_agent_id) {
+      const { data: activeAgentRow } = await supabase
+        .from("retell_agents")
+        .select("id, voice_id")
+        .eq("id", activeConn.retell_agent_id)
+        .maybeSingle();
+      activeAgentId = activeAgentRow?.id ?? null;
+      activeVoiceId = activeAgentRow?.voice_id ?? null;
+    }
+  }
+
   return (
     <div className="frame">
       <div className="top">
@@ -56,6 +83,7 @@ export default async function AiReceptionistPage() {
         allowCustomAgents={allowCustomAgents}
         currentPlanId={planId}
         customAgentMinPlan={customAgentMinPlan}
+        activeAgentId={activeAgentId}
       />
       <AiReceptionistClient
         businessName={businessName}
@@ -64,12 +92,14 @@ export default async function AiReceptionistPage() {
         closesAt={business?.closes_at ?? "17:00"}
         voices={voices}
         agentActive={agentActive}
+        activeVoiceId={activeVoiceId}
         proVoiceStudio={{
           initialAgents: agents,
           premiumVoices,
           allowed: allowCustomAgents,
           currentPlanId: planId,
           minPlanId: customAgentMinPlan,
+          activeAgentId,
         }}
       />
     </div>

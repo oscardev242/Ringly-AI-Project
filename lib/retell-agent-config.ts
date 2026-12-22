@@ -36,6 +36,10 @@ export type AgentBuilderConfig = {
   transferNumber: string | null;
   emergencyHandling: string;
   callEndingBehavior: string;
+  // Marks the one row per business that backs the free-tier "Standard
+  // voices" picker (see useStandardVoice in lib/actions/agents.ts) — kept
+  // out of Pro Voice Studio's own profile list and out of the prompt.
+  standardVoiceSlot?: boolean;
 };
 
 export const DEFAULT_BUILDER_CONFIG: Omit<AgentBuilderConfig, "kind" | "agentName" | "voiceId" | "voiceName"> = {
