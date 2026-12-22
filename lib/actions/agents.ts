@@ -19,6 +19,7 @@ import {
   publishAgentVersion,
   createAgentVersion,
   transferCallTool,
+  RetellApiError,
 } from "@/lib/retell";
 import { buildPromptFromConfig, DEFAULT_BUILDER_CONFIG, type AgentBuilderConfig } from "@/lib/retell-agent-config";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
@@ -210,41 +211,85 @@ export async function updateBuilderAgent(
 
   const config = assembleConfig(partial, (row.config ?? {}) as Partial<AgentBuilderConfig>);
   const prompt = buildPromptFromConfig(config);
+  const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
+
+  let retellAgentId = row.retell_agent_id;
+  let retellLlmId = row.retell_llm_id;
+  let latestVersion = row.latest_version;
+  let isPublished = false;
 
   try {
-    let latestVersion = row.latest_version;
-    if (row.is_published) {
-      // Can't edit a published version directly (Retell: 422 "Cannot update
-      // published agent other than version title") — draft a new one first.
-      await createAgentVersion(row.retell_agent_id, row.latest_version);
-      latestVersion = row.latest_version + 1;
-    }
+    // The Retell agent a row points at can go missing independently of this
+    // database (deleted directly in the Retell dashboard, an account reset,
+    // etc.) — a 404 here used to permanently strand the row on a dead
+    // agent_id with no way to edit it again. Recreate it from the config
+    // already saved here (the same inputs createBuilderAgent uses) instead.
+    const stillExists = await getAgent(row.retell_agent_id)
+      .then(() => true)
+      .catch((err) => {
+        if (err instanceof RetellApiError && err.status === 404) return false;
+        throw err;
+      });
 
-    await updateRetellLlm(row.retell_llm_id, {
-      generalPrompt: prompt,
-      beginMessage: config.welcomeMessage,
-      generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
-    });
-    await updateAgent(row.retell_agent_id, {
-      agentName: config.agentName,
-      voiceId: config.voiceId,
-      voiceSpeed: config.voiceSpeed,
-      voiceTemperature: config.voiceTemperature,
-      responsiveness: config.responsiveness,
-      interruptionSensitivity: config.interruptionSensitivity,
-      enableBackchannel: config.enableBackchannel,
-      ambientSound: config.ambientSound,
-      language: config.language,
-      postCallAnalysisData: CALL_ANALYSIS_FIELDS,
-    });
+    if (!stillExists) {
+      const llm = await createRetellLlm({
+        generalPrompt: prompt,
+        beginMessage: config.welcomeMessage,
+        generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+      });
+      const agent = await createAgent({
+        agentName: config.agentName,
+        llmId: llm.llm_id,
+        voiceId: config.voiceId,
+        voiceSpeed: config.voiceSpeed,
+        voiceTemperature: config.voiceTemperature,
+        responsiveness: config.responsiveness,
+        interruptionSensitivity: config.interruptionSensitivity,
+        enableBackchannel: config.enableBackchannel,
+        ambientSound: config.ambientSound,
+        language: config.language,
+        webhookUrl,
+        postCallAnalysisData: CALL_ANALYSIS_FIELDS,
+      });
+      retellAgentId = agent.agent_id;
+      retellLlmId = llm.llm_id;
+      latestVersion = 0;
+    } else {
+      if (row.is_published) {
+        // Can't edit a published version directly (Retell: 422 "Cannot update
+        // published agent other than version title") — draft a new one first.
+        await createAgentVersion(row.retell_agent_id, row.latest_version);
+        latestVersion = row.latest_version + 1;
+      }
+
+      await updateRetellLlm(row.retell_llm_id, {
+        generalPrompt: prompt,
+        beginMessage: config.welcomeMessage,
+        generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+      });
+      await updateAgent(row.retell_agent_id, {
+        agentName: config.agentName,
+        voiceId: config.voiceId,
+        voiceSpeed: config.voiceSpeed,
+        voiceTemperature: config.voiceTemperature,
+        responsiveness: config.responsiveness,
+        interruptionSensitivity: config.interruptionSensitivity,
+        enableBackchannel: config.enableBackchannel,
+        ambientSound: config.ambientSound,
+        language: config.language,
+        postCallAnalysisData: CALL_ANALYSIS_FIELDS,
+      });
+    }
 
     const { error } = await supabase
       .from("retell_agents")
       .update({
         name: config.agentName,
         voice_id: config.voiceId,
+        retell_agent_id: retellAgentId,
+        retell_llm_id: retellLlmId,
         latest_version: latestVersion,
-        is_published: false,
+        is_published: isPublished,
         config,
       })
       .eq("id", row.id);
