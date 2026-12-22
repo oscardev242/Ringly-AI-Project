@@ -15,7 +15,7 @@ import type { PremiumVoiceOption } from "@/lib/actions/phone";
 import type { PlanId } from "@/lib/plans";
 import { UpgradePopup } from "@/components/upgrade-popup";
 
-const TABS = ["Voice", "Personality", "Delivery", "Pronunciation", "Conversation"] as const;
+const TABS = ["Voice", "Conversation"] as const;
 type Tab = (typeof TABS)[number];
 
 const AMBIENT_SOUNDS = [
@@ -27,8 +27,6 @@ const AMBIENT_SOUNDS = [
   { value: "mountain-outdoor", label: "Mountain outdoor" },
   { value: "static-noise", label: "Static noise" },
 ] as const;
-
-const PERSONALITY_TRAITS = ["Warm", "Professional", "Efficient", "Playful", "Formal", "Empathetic", "Confident", "Patient"];
 
 function fieldsFrom(
   config: Partial<AgentBuilderConfig> | Record<string, unknown> | null | undefined,
@@ -233,8 +231,7 @@ export function ProVoiceStudio({
             </span>
           </div>
           <p style={{ margin: "8px 0 0", color: "rgba(255,255,255,0.85)", maxWidth: 460 }}>
-            Build your own receptionist voice: how it sounds, how it says your words and how it handles each kind of
-            call.
+            Pick your receptionist&apos;s voice from the list below.
           </p>
         </div>
         {!allowed && (
@@ -357,162 +354,6 @@ export function ProVoiceStudio({
           </div>
         )}
 
-        {tab === "Personality" && (
-          <div>
-            <label className="field" style={{ marginBottom: 14 }}>
-              <span>How it should come across</span>
-              <textarea rows={3} value={fields.personality} onChange={(e) => set("personality", e.target.value)} />
-            </label>
-            <span className="sub">Quick traits — click to add to the description above</span>
-            <div className="tags" style={{ marginTop: 8 }}>
-              {PERSONALITY_TRAITS.map((trait) => (
-                <button
-                  key={trait}
-                  type="button"
-                  className="chip"
-                  onClick={() => set("personality", fields.personality.includes(trait) ? fields.personality : `${fields.personality.trim()} ${trait}.`.trim())}
-                >
-                  {trait}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {tab === "Delivery" && (
-          <div className="g2">
-            <label className="field">
-              <span>Speed ({fields.voiceSpeed.toFixed(2)}x)</span>
-              <input type="range" min={0.5} max={2} step={0.05} value={fields.voiceSpeed} onChange={(e) => set("voiceSpeed", Number(e.target.value))} />
-            </label>
-            <label className="field">
-              <span>Expressiveness ({fields.voiceTemperature.toFixed(2)})</span>
-              <input
-                type="range"
-                min={0}
-                max={2}
-                step={0.05}
-                value={fields.voiceTemperature}
-                onChange={(e) => set("voiceTemperature", Number(e.target.value))}
-              />
-            </label>
-            <label className="field">
-              <span>Responsiveness ({fields.responsiveness.toFixed(2)})</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={fields.responsiveness}
-                onChange={(e) => set("responsiveness", Number(e.target.value))}
-              />
-            </label>
-          </div>
-        )}
-
-        {tab === "Pronunciation" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <label className="field">
-              <span>General reading notes</span>
-              <textarea
-                rows={3}
-                value={fields.pronunciationNotes}
-                onChange={(e) => set("pronunciationNotes", e.target.value)}
-                placeholder="e.g. read phone numbers digit by digit"
-              />
-            </label>
-
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <span style={{ fontWeight: 600, fontSize: 14 }}>Exact pronunciations</span>
-                <button
-                  type="button"
-                  className="btn soft"
-                  onClick={() =>
-                    set("pronunciationDictionary", [
-                      ...fields.pronunciationDictionary,
-                      { word: "", alphabet: "ipa", phoneme: "" },
-                    ])
-                  }
-                >
-                  + Add word
-                </button>
-              </div>
-              <p style={{ fontSize: 13, color: "var(--muted, #666)", marginTop: 0 }}>
-                For a specific word or name the voice mispronounces — a company name, a street, a hard-to-say
-                customer name. Applied by the voice itself, not just read as an instruction. Which alphabets work
-                depends on the selected voice.
-              </p>
-              {fields.pronunciationDictionary.length === 0 && (
-                <p style={{ fontSize: 13, color: "var(--muted, #666)" }}>No exact pronunciations added yet.</p>
-              )}
-              {fields.pronunciationDictionary.map((entry, i) => (
-                <div
-                  key={i}
-                  style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}
-                >
-                  <input
-                    style={{ flex: 2 }}
-                    placeholder="Word or phrase"
-                    value={entry.word}
-                    onChange={(e) =>
-                      set(
-                        "pronunciationDictionary",
-                        fields.pronunciationDictionary.map((row, j) =>
-                          j === i ? { ...row, word: e.target.value } : row,
-                        ),
-                      )
-                    }
-                  />
-                  <select
-                    style={{ flex: 1 }}
-                    value={entry.alphabet}
-                    onChange={(e) =>
-                      set(
-                        "pronunciationDictionary",
-                        fields.pronunciationDictionary.map((row, j) =>
-                          j === i ? { ...row, alphabet: e.target.value as typeof row.alphabet } : row,
-                        ),
-                      )
-                    }
-                  >
-                    <option value="ipa">IPA</option>
-                    <option value="cmu">CMU</option>
-                    <option value="pinyin">Pinyin</option>
-                    <option value="jyutping">Jyutping</option>
-                  </select>
-                  <input
-                    style={{ flex: 2 }}
-                    placeholder="Phoneme, e.g. ˈæktʃuəli"
-                    value={entry.phoneme}
-                    onChange={(e) =>
-                      set(
-                        "pronunciationDictionary",
-                        fields.pronunciationDictionary.map((row, j) =>
-                          j === i ? { ...row, phoneme: e.target.value } : row,
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="btn soft"
-                    aria-label={`Remove ${entry.word || "entry"}`}
-                    onClick={() =>
-                      set(
-                        "pronunciationDictionary",
-                        fields.pronunciationDictionary.filter((_, j) => j !== i),
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {tab === "Conversation" && (
           <div className="g2">
             <label className="field">
@@ -587,7 +428,7 @@ export function ProVoiceStudio({
         reasonText="Building and saving a custom voice profile isn't included on your current plan."
         currentPlanId={currentPlanId}
         minPlanId={minPlanId}
-        benefits={["Pick from 12 premium receptionist voices", "Tune personality, delivery, pronunciation and conversation style"]}
+        benefits={["Pick from 12 premium receptionist voices", "Tune call-handling style and ambience"]}
         onClose={() => setShowUpgrade(false)}
       />
     </section>
