@@ -370,12 +370,14 @@ export function AgentLibrary({
   initialImportable,
   voices,
   allowCustomAgents,
+  currentPlanId,
   customAgentMinPlan,
 }: {
   initialAgents: BusinessAgentRow[];
   initialImportable: ImportableAgent[];
   voices: RetellVoice[];
   allowCustomAgents: boolean;
+  currentPlanId: PlanId;
   customAgentMinPlan: PlanId;
 }) {
   const [agents, setAgents] = useState(initialAgents);
@@ -454,6 +456,7 @@ export function AgentLibrary({
         open={showUpgrade}
         featureName="Custom voice agents"
         reasonText="Custom voice-agent creation isn't included on your current plan."
+        currentPlanId={currentPlanId}
         minPlanId={customAgentMinPlan}
         benefits={["Build and customise your own AI voice agent", "Full control over personality, prompts and behaviour"]}
         onClose={() => setShowUpgrade(false)}

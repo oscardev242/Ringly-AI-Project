@@ -257,6 +257,7 @@ export function CalendarConnectionsSlideshow({
         open={showUpgrade}
         featureName="More calendar connections"
         reasonText={`Your ${getPlan(planId).name} plan supports up to ${limit} calendar connection${limit === 1 ? "" : "s"}.`}
+        currentPlanId={planId}
         minPlanId={nextPlanAbove(planId)}
         benefits={["Connect more calendars for your team", "Keep every job on the calendar your business already uses"]}
         onClose={() => setShowUpgrade(false)}

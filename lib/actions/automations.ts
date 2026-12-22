@@ -33,6 +33,7 @@ export type AutomationCardData = {
   description: string;
   enabled: boolean;
   allowed: boolean;
+  currentPlanId: PlanId;
   minPlanId: PlanId;
   config: AutomationConfigMap[AutomationType];
   updatedAt: string | null;
@@ -91,6 +92,7 @@ export async function listAutomationCards(): Promise<AutomationCardData[] | { er
     description: AUTOMATION_META[a.type].description,
     enabled: a.enabled,
     allowed: isAutomationAllowedForPlan(planId, a.type),
+    currentPlanId: planId,
     minPlanId: minimumPlanForAutomation(a.type),
     config: a.config,
     updatedAt: a.updatedAt,

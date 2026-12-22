@@ -5,6 +5,7 @@ import { getCurrentMembership } from "@/lib/current-business";
 import { createClient } from "@/lib/supabase/server";
 import { getBusinessPlanId } from "@/lib/plan-limits";
 import { canAccessCustomAnalytics, minimumPlanFor } from "@/lib/entitlements";
+import type { PlanId } from "@/lib/plans";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
@@ -81,11 +82,12 @@ export default async function AnalyticsPage({
 
   const membership = await getCurrentMembership();
   let hasCustomAnalytics = false;
-  let customAnalyticsMinPlan = minimumPlanFor("customAnalytics");
+  let currentPlanId: PlanId = "free";
+  const customAnalyticsMinPlan = minimumPlanFor("customAnalytics");
   if (membership) {
     const supabase = await createClient();
-    const planId = await getBusinessPlanId(supabase, membership.businessId);
-    hasCustomAnalytics = canAccessCustomAnalytics(planId);
+    currentPlanId = await getBusinessPlanId(supabase, membership.businessId);
+    hasCustomAnalytics = canAccessCustomAnalytics(currentPlanId);
   }
 
   const result = await getAnalytics(rangeDays);
@@ -290,6 +292,7 @@ export default async function AnalyticsPage({
 
         <CustomAnalyticsSection
           hasAccess={hasCustomAnalytics}
+          currentPlanId={currentPlanId}
           minPlanId={customAnalyticsMinPlan}
           data={
             data

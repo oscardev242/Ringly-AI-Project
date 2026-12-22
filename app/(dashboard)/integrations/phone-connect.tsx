@@ -31,7 +31,7 @@ function PurchaseConfirm({
 }) {
   const [quote, setQuote] = useState<UsNumberPricing | { error: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [upgradeMinPlan, setUpgradeMinPlan] = useState<PlanId | null>(null);
+  const [upgradePlanLimit, setUpgradePlanLimit] = useState<{ currentPlanId: PlanId; minPlanId: PlanId } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -45,7 +45,7 @@ function PurchaseConfirm({
       const res = await claimNumber(number.phoneNumber, quote.monthlyRental);
       if (res?.error) {
         if (res.planLimit) {
-          setUpgradeMinPlan(res.planLimit.minPlanId);
+          setUpgradePlanLimit(res.planLimit);
         } else {
           setError(res.error);
         }
@@ -85,12 +85,13 @@ function PurchaseConfirm({
         </button>
       </div>
       <UpgradePopup
-        open={upgradeMinPlan !== null}
+        open={upgradePlanLimit !== null}
         featureName="More phone number connections"
         reasonText="Your current plan's phone number connection limit has been reached."
-        minPlanId={upgradeMinPlan ?? "enterprise"}
+        currentPlanId={upgradePlanLimit?.currentPlanId ?? "free"}
+        minPlanId={upgradePlanLimit?.minPlanId ?? "enterprise"}
         benefits={["Connect another business phone number", "Keep every line on its own AI receptionist"]}
-        onClose={() => setUpgradeMinPlan(null)}
+        onClose={() => setUpgradePlanLimit(null)}
       />
     </div>
   );

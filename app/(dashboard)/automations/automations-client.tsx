@@ -1055,9 +1055,10 @@ export function AutomationsClient({
       <UpgradePopup
         open={lockedCard !== null}
         featureName={lockedCard?.label ?? ""}
-        reasonText={`${lockedCard?.label ?? "This automation"} isn't included on your current plan.`}
+        reasonText={lockedCard?.description ?? ""}
+        currentPlanId={lockedCard?.currentPlanId ?? "free"}
         minPlanId={lockedCard?.minPlanId ?? "growth"}
-        benefits={[lockedCard?.description ?? ""].filter(Boolean)}
+        benefits={[]}
         onClose={() => setLockedCard(null)}
       />
     </>

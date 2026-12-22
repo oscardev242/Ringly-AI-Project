@@ -51,6 +51,7 @@ export default async function AiReceptionistPage() {
         initialImportable={importable}
         voices={voices}
         allowCustomAgents={allowCustomAgents}
+        currentPlanId={planId}
         customAgentMinPlan={customAgentMinPlan}
       />
       <AiReceptionistClient

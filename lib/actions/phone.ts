@@ -351,7 +351,7 @@ const US_E164 = /^\+1[2-9]\d{9}$/;
 // migration 0007's unique index on (business_id, phone_number)) closes the
 // double-click/two-tab race that a plain check-then-act "does a row already
 // exist" query can't.
-export type ClaimNumberState = { error: string; planLimit?: { minPlanId: PlanId } } | undefined;
+export type ClaimNumberState = { error: string; planLimit?: { currentPlanId: PlanId; minPlanId: PlanId } } | undefined;
 
 export async function claimNumber(
   phoneNumber: string,
@@ -396,7 +396,7 @@ export async function claimNumber(
     const currentPlanId = await getBusinessPlanId(supabase, membership.businessId);
     return {
       error: `Your plan allows ${phoneLimit.limit} phone number connection${phoneLimit.limit === 1 ? "" : "s"}. Upgrade your plan to connect another. No charge has been made.`,
-      planLimit: { minPlanId: minimumPlanForMorePhoneNumbers(currentPlanId) },
+      planLimit: { currentPlanId, minPlanId: minimumPlanForMorePhoneNumbers(currentPlanId) },
     };
   }
 

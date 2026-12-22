@@ -12,10 +12,12 @@ import type { PlanId } from "@/lib/plans";
 // just presented as the deeper cross-cut non-Enterprise plans don't get.
 export function CustomAnalyticsSection({
   hasAccess,
+  currentPlanId,
   minPlanId,
   data,
 }: {
   hasAccess: boolean;
+  currentPlanId: PlanId;
   minPlanId: PlanId;
   data: {
     outcomes: AnalyticsOutcomeRow[];
@@ -44,6 +46,7 @@ export function CustomAnalyticsSection({
           open={showUpgrade}
           featureName="Custom-built metrics and analytics"
           reasonText="Custom analytics isn't included on your current plan."
+          currentPlanId={currentPlanId}
           minPlanId={minPlanId}
           benefits={["A deeper breakdown of outcomes, bookings and repeat callers", "Custom-built reporting for your business"]}
           onClose={() => setShowUpgrade(false)}
