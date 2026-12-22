@@ -116,7 +116,7 @@ export default async function AiReceptionistPage() {
               </span>
             </div>
             <div className="row">
-              <span className="chip ok">In use</span>
+              <span className="chip ok">Connected</span>
             </div>
           </div>
         ) : (

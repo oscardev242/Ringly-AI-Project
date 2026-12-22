@@ -151,7 +151,7 @@ export function AiReceptionistClient({
                   </div>
                   <div className="row">
                     {activeVoiceId === v.voice_id ? (
-                      <span className="chip ok">In use</span>
+                      <span className="chip ok">Connected</span>
                     ) : (
                       <button
                         className="btn soft"

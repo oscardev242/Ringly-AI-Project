@@ -242,7 +242,7 @@ export function ProVoiceStudio({
                 }}
               >
                 <b>{a.name ?? "Untitled profile"}</b>
-                {a.id === activeAgentId && <span className="chip ok" style={{ marginLeft: 6 }}>In use</span>}
+                {a.id === activeAgentId && <span className="chip ok" style={{ marginLeft: 6 }}>Connected</span>}
                 <br />
                 <span className="sub">Voice: {(a.voiceId && premiumVoices.find((v) => v.voiceId === a.voiceId)?.name) || "Custom"}</span>
               </button>
@@ -458,8 +458,8 @@ export function ProVoiceStudio({
             {!allowed
               ? "Look around freely. Saving needs the Pro plan."
               : selected?.id === activeAgentId
-                ? "This profile is in use on calls."
-                : "This profile isn't in use yet."}
+                ? "This profile is connected and taking calls."
+                : "This profile isn't connected yet."}
           </span>
           <div className="row">
             <button className="btn soft" type="button" disabled={isPending} onClick={() => save(false)}>

@@ -263,7 +263,7 @@ function AgentRow({
       </span>
       <div>
         <b>{agent.name ?? "Untitled agent"}</b>
-        {isActive && <span className="chip ok" style={{ marginLeft: 6 }}>In use</span>}
+        {isActive && <span className="chip ok" style={{ marginLeft: 6 }}>Connected</span>}
         <br />
         <span className="sub">
           {agent.status === "error"
