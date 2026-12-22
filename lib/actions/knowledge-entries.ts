@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { syncKnowledgeToBuilderAgents, findUnsafeField } from "@/lib/knowledge-text";
-import { isAutomationAllowedForPlan, getAutomation } from "@/lib/automations";
+import { isAutomationAllowedForPlan, getAutomation, setAutomation } from "@/lib/automations";
 import { getBusinessPlanId } from "@/lib/plan-limits";
+import { minimumPlanForAutomation } from "@/lib/entitlements";
+import type { PlanId } from "@/lib/plans";
 
 export type ActionState = { error: string } | { success: true } | undefined;
 
@@ -216,4 +218,97 @@ export async function isCustomKnowledgeEnabled(): Promise<boolean> {
   const supabase = await createClient();
   const automation = await getAutomation(supabase, membership.businessId, "custom_knowledge");
   return automation.enabled;
+}
+
+export type KnowledgeNotesStatus = {
+  entries: KnowledgeEntryRow[];
+  allowed: boolean;
+  currentPlanId: PlanId;
+  minPlanId: PlanId;
+};
+
+// Backs the quick-add prompt bar on the Business Knowledge page: one round
+// trip for the entries plus whether this plan can use them at all, so the
+// page can render the bar, the saved notes or the upgrade prompt without a
+// second request.
+export async function getKnowledgeNotesStatus(): Promise<KnowledgeNotesStatus | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const [currentPlanId, entries] = await Promise.all([
+    getBusinessPlanId(supabase, membership.businessId),
+    listKnowledgeEntries(),
+  ]);
+  if ("error" in entries) return entries;
+
+  return {
+    entries,
+    allowed: isAutomationAllowedForPlan(currentPlanId, "custom_knowledge"),
+    currentPlanId,
+    minPlanId: minimumPlanForAutomation("custom_knowledge"),
+  };
+}
+
+function deriveTitle(text: string): string {
+  const compact = text.replace(/\s+/g, " ").trim();
+  return compact.length <= 60 ? compact : `${compact.slice(0, 57)}…`;
+}
+
+// The Business Knowledge page's "tell Ringly anything else" prompt bar:
+// one free-text field instead of the Automations page's separate
+// title/body form. Saving here also switches the custom_knowledge
+// automation on (if the plan allows it) so what's typed reaches the
+// receptionist immediately, without a second trip to flip that toggle.
+export async function addKnowledgeNote(
+  text: string,
+): Promise<{ error: string } | { success: true; entry: KnowledgeEntryRow }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+  if (membership.role !== "owner") return { error: "Only the business owner can add custom knowledge." };
+
+  const trimmed = text.trim();
+  if (!trimmed) return { error: "Type something for Ringly to remember first." };
+
+  const supabase = await createClient();
+  const accessError = await requireCustomKnowledgeAccess(supabase, membership.businessId);
+  if (accessError) return accessError;
+
+  const title = deriveTitle(trimmed);
+  const unsafe = unsafeTextField(title, trimmed);
+  if (unsafe) {
+    return { error: "That looks like it contains a card number. Remove it before saving." };
+  }
+
+  const { data, error } = await supabase
+    .from("knowledge_entries")
+    .insert({
+      business_id: membership.businessId,
+      title,
+      body: trimmed,
+      source: "manual",
+    })
+    .select("id, title, body, source, created_at, updated_at")
+    .single();
+
+  if (error || !data) {
+    console.error("[addKnowledgeNote] insert failed:", error);
+    return { error: "Couldn't save that. Try again." };
+  }
+
+  await setAutomation(supabase, membership.businessId, "custom_knowledge", { enabled: true });
+  await syncKnowledgeToBuilderAgents(supabase, membership.businessId);
+  revalidatePath("/knowledge");
+  revalidatePath("/automations");
+  return {
+    success: true,
+    entry: {
+      id: data.id,
+      title: data.title,
+      body: data.body,
+      source: data.source,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    },
+  };
 }

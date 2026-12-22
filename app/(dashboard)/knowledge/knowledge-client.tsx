@@ -10,6 +10,14 @@ import {
   type ServiceDraft,
 } from "@/lib/actions/knowledge-assistant";
 import { saveBusinessKnowledge } from "@/lib/actions/business-knowledge";
+import {
+  addKnowledgeNote,
+  deleteKnowledgeEntry,
+  type KnowledgeEntryRow,
+  type KnowledgeNotesStatus,
+} from "@/lib/actions/knowledge-entries";
+import { UpgradePopup } from "@/components/upgrade-popup";
+import { getPlan } from "@/lib/plans";
 
 const HINTS_BY_TYPE: Record<string, string[]> = {
   plumbing: [
@@ -71,11 +79,13 @@ export function KnowledgeClient({
   initialDraft,
   loadError,
   canEdit,
+  initialNotesStatus,
 }: {
   businessName: string;
   initialDraft: KnowledgeDraft | null;
   loadError: string | null;
   canEdit: boolean;
+  initialNotesStatus: KnowledgeNotesStatus | null;
 }) {
   const [businessType, setBusinessType] = useState(initialDraft?.businessType ?? "other");
   const [whatYouDo, setWhatYouDo] = useState(initialDraft?.whatYouDo ?? "");
@@ -102,6 +112,37 @@ export function KnowledgeClient({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [isSaving, startSaveTransition] = useTransition();
+
+  const [notes, setNotes] = useState<KnowledgeEntryRow[]>(initialNotesStatus?.entries ?? []);
+  const [noteText, setNoteText] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [isAddingNote, startNoteTransition] = useTransition();
+  const [showUpgrade, setShowUpgrade] = useState(false);
+
+  function handleAddNote() {
+    if (!noteText.trim() || isAddingNote) return;
+    setNoteError(null);
+    const text = noteText;
+    startNoteTransition(async () => {
+      const result = await addKnowledgeNote(text);
+      if ("error" in result) {
+        setNoteError(result.error);
+        return;
+      }
+      setNoteText("");
+      setNotes((prev) => [result.entry, ...prev]);
+    });
+  }
+
+  function handleDeleteNote(id: string) {
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+    startNoteTransition(async () => {
+      const result = await deleteKnowledgeEntry(id);
+      if (result && "error" in result) {
+        setNoteError(result.error);
+      }
+    });
+  }
 
   function handleSave() {
     setSaveError(null);
@@ -539,7 +580,91 @@ export function KnowledgeClient({
                   ? `${realFaqs.length} answered`
                   : "None added yet."}
               </dd>
+              <dt>Anything else</dt>
+              <dd>
+                {notes.length ? `${notes.length} note${notes.length === 1 ? "" : "s"}` : "Nothing added yet."}
+              </dd>
             </dl>
+          </section>
+
+          <section className="card">
+            <h2>Tell Ringly anything else</h2>
+            <p className="sub">
+              Type any other detail callers might ask about — Ringly will use it the same way it uses everything
+              above.
+            </p>
+            {!initialNotesStatus ? (
+              <p className="err" role="alert">
+                Couldn&apos;t load this section.
+              </p>
+            ) : !initialNotesStatus.allowed ? (
+              <>
+                <p className="sub" style={{ marginBottom: 10 }}>
+                  Custom knowledge like this needs the {getPlan(initialNotesStatus.minPlanId).name} plan or higher.
+                </p>
+                <button type="button" className="btn soft" onClick={() => setShowUpgrade(true)}>
+                  See upgrade options
+                </button>
+                <UpgradePopup
+                  open={showUpgrade}
+                  featureName="custom business knowledge"
+                  reasonText="Give the receptionist extra notes, policies and FAQs beyond what's above."
+                  currentPlanId={initialNotesStatus.currentPlanId}
+                  minPlanId={initialNotesStatus.minPlanId}
+                  benefits={[]}
+                  onClose={() => setShowUpgrade(false)}
+                />
+              </>
+            ) : (
+              <>
+                <form
+                  className="add"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleAddNote();
+                  }}
+                >
+                  <input
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    placeholder="e.g. We don't do gas jobs, only water and drainage"
+                    aria-label="Tell Ringly anything else"
+                    disabled={!canEdit || isAddingNote}
+                  />
+                  <button className="btn" type="submit" disabled={!canEdit || isAddingNote}>
+                    {isAddingNote ? "Adding…" : "Add"}
+                  </button>
+                </form>
+                {noteError && (
+                  <p className="err" role="alert" style={{ marginTop: 8 }}>
+                    {noteError}
+                  </p>
+                )}
+                {notes.length > 0 && (
+                  <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0" }}>
+                    {notes.map((note) => (
+                      <li key={note.id} className="conn" style={{ marginBottom: 8 }}>
+                        <div>
+                          <p className="sub" style={{ margin: 0, color: "var(--ink)" }}>
+                            {note.body}
+                          </p>
+                        </div>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="btn soft icon"
+                            aria-label={`Remove "${note.title}"`}
+                            onClick={() => handleDeleteNote(note.id)}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
           </section>
 
           <section className="card test">
