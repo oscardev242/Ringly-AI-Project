@@ -46,6 +46,8 @@ export default async function AiReceptionistPage() {
   // call time.
   let activeAgentId: string | null = null;
   let activeVoiceId: string | null = null;
+  let activeAgentName: string | null = null;
+  let activeKind: "standard" | "pro" | "other" = "other";
   if (membership) {
     const { data: activeConn } = await supabase
       .from("phone_connections")
@@ -58,13 +60,34 @@ export default async function AiReceptionistPage() {
     if (activeConn?.retell_agent_id) {
       const { data: activeAgentRow } = await supabase
         .from("retell_agents")
-        .select("id, voice_id")
+        .select("id, name, voice_id, config")
         .eq("id", activeConn.retell_agent_id)
         .maybeSingle();
       activeAgentId = activeAgentRow?.id ?? null;
       activeVoiceId = activeAgentRow?.voice_id ?? null;
+      activeAgentName = activeAgentRow?.name ?? null;
+      const config = activeAgentRow?.config as { kind?: string; standardVoiceSlot?: boolean } | null;
+      activeKind = config?.standardVoiceSlot ? "standard" : config?.kind === "builder" ? "pro" : "other";
     }
   }
+
+  // Resolve the active voice to a human name/descriptor from whichever
+  // catalog it actually came from — a premium voice_id can coincidentally
+  // also exist in the full (unfiltered-by-UI) Standard voices catalog, so
+  // activeKind (the real source of truth: which config created this agent)
+  // decides which lookup to prefer, not just whichever matches first.
+  const standardMatch = activeVoiceId ? voices.find((v) => v.voice_id === activeVoiceId) : undefined;
+  const premiumMatch = activeVoiceId ? premiumVoices.find((v) => v.voiceId === activeVoiceId) : undefined;
+  const activeStandardVoice = activeKind === "pro" ? undefined : standardMatch;
+  const activePremiumVoice = activeKind === "pro" ? premiumMatch : activeKind === "standard" ? undefined : premiumMatch;
+  const activeVoiceDisplayName = activeStandardVoice?.voice_name ?? activePremiumVoice?.name ?? activeAgentName ?? null;
+  const activeVoiceDescriptor = activeStandardVoice
+    ? `${activeStandardVoice.gender}, ${activeStandardVoice.provider}${activeStandardVoice.age ? `, ${activeStandardVoice.age}` : ""}`
+    : activePremiumVoice
+      ? `${activePremiumVoice.accent} ${activePremiumVoice.gender}, ${activePremiumVoice.descriptor}`
+      : null;
+  const activeSourceLabel =
+    activeKind === "standard" ? "Standard voice" : activeKind === "pro" ? "Pro Voice Studio" : "Custom agent";
 
   return (
     <div className="frame">
@@ -76,6 +99,33 @@ export default async function AiReceptionistPage() {
           </p>
         </div>
       </div>
+      <section className="card">
+        <h2>Voice in use right now</h2>
+        {activeAgentId ? (
+          <div className="conn" style={{ marginTop: 10 }}>
+            <span className="ico" aria-hidden="true">
+              •
+            </span>
+            <div>
+              <b>{activeVoiceDisplayName ?? "Unnamed voice"}</b>
+              <br />
+              <span className="sub">
+                {activeSourceLabel}
+                {activeAgentName ? ` — ${activeAgentName}` : ""}
+                {activeVoiceDescriptor ? ` · ${activeVoiceDescriptor}` : ""}
+              </span>
+            </div>
+            <div className="row">
+              <span className="chip ok">In use</span>
+            </div>
+          </div>
+        ) : (
+          <p className="empty" style={{ padding: "12px 0" }}>
+            No voice is wired up yet — pick one below, from Standard voices or Pro Voice Studio.
+          </p>
+        )}
+      </section>
+
       <AgentLibrary
         initialAgents={agents}
         initialImportable={importable}
