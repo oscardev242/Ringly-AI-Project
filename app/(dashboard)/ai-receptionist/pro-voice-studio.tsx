@@ -400,7 +400,7 @@ export function ProVoiceStudio({
               <input
                 type="range"
                 min={0}
-                max={2}
+                max={1}
                 step={0.05}
                 value={fields.responsiveness}
                 onChange={(e) => set("responsiveness", Number(e.target.value))}

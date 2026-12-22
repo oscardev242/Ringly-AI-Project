@@ -99,8 +99,12 @@ export async function listImportableAgents(): Promise<
     .map((a) => ({ agentId: a.agent_id, name: a.agent_name ?? null, voiceName: a.voice_name ?? null }));
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 function assembleConfig(partial: Partial<AgentBuilderConfig>, base?: Partial<AgentBuilderConfig>): AgentBuilderConfig {
-  return {
+  const config: AgentBuilderConfig = {
     kind: "builder",
     agentName: "New agent",
     voiceId: "",
@@ -109,6 +113,15 @@ function assembleConfig(partial: Partial<AgentBuilderConfig>, base?: Partial<Age
     ...base,
     ...partial,
   };
+  // Retell rejects out-of-range values outright (confirmed live: responsiveness
+  // > 1 fails create-agent/update-agent with a 400). Clamp here, once, so a
+  // stale saved value or a future UI regression can't permanently strand a
+  // profile the same way the dead-agent-id case used to.
+  config.voiceSpeed = clamp(config.voiceSpeed, 0.5, 2);
+  config.voiceTemperature = clamp(config.voiceTemperature, 0, 2);
+  config.responsiveness = clamp(config.responsiveness, 0, 1);
+  config.interruptionSensitivity = clamp(config.interruptionSensitivity, 0, 1);
+  return config;
 }
 
 export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): Promise<ActionState> {
