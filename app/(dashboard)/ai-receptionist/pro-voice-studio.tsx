@@ -93,7 +93,17 @@ export function ProVoiceStudio({
   const [error, setError] = useState<string | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [pendingVoiceId, setPendingVoiceId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (!isPending) setPendingVoiceId(null);
+  }, [isPending]);
+
+  // The voice actually wired to take calls right now, independent of
+  // whichever profile is open for editing — matches Standard voices'
+  // "Connected" badge, which is likewise independent of local UI state.
+  const activeProfileVoiceId = agents.find((a) => a.id === activeAgentId)?.voiceId ?? null;
 
   const filteredVoices = useMemo(
     () =>
@@ -126,23 +136,25 @@ export function ProVoiceStudio({
     audio.play().catch(() => setPlayingId(null));
   }
 
-  function save(publish: boolean) {
+  function save(publish: boolean, override?: Partial<Fields>) {
     if (!allowed) {
       setShowUpgrade(true);
       return;
     }
-    if (!fields.agentName.trim()) {
+    const f = override ? { ...fields, ...override } : fields;
+    if (!f.agentName.trim()) {
       setError("Give this profile a name first.");
       return;
     }
-    if (!fields.voiceId) {
+    if (!f.voiceId) {
       setError("Choose a voice first.");
       return;
     }
     setError(null);
+    if (override) setFields(f);
     const previousIds = new Set(agents.map((a) => a.id));
     startTransition(async () => {
-      const res = selected ? await updateBuilderAgent(selected.id, fields) : await createBuilderAgent(fields);
+      const res = selected ? await updateBuilderAgent(selected.id, f) : await createBuilderAgent(f);
       if (res && "error" in res) {
         setError(res.error);
         return;
@@ -174,6 +186,13 @@ export function ProVoiceStudio({
       if (rowId) setSelectedId(rowId);
       if (publish) router.refresh();
     });
+  }
+
+  // One-click "Use" per voice, matching Standard voices: pick this voice for
+  // the open profile and immediately save, publish and connect it.
+  function useVoice(v: PremiumVoiceOption) {
+    setPendingVoiceId(v.voiceId);
+    save(true, { voiceId: v.voiceId, voiceName: v.name, agentName: fields.agentName.trim() || "Everyday calls" });
   }
 
   return (
@@ -287,31 +306,14 @@ export function ProVoiceStudio({
             {filteredVoices.length === 0 ? (
               <p className="empty">Couldn&apos;t load premium voices from Retell right now.</p>
             ) : (
-              <div className="g2">
+              <div className="rows">
                 {filteredVoices.map((v) => (
-                  <button
-                    key={v.voiceId}
-                    type="button"
-                    className="card"
-                    onClick={() => setFields((f) => ({ ...f, voiceId: v.voiceId, voiceName: v.name }))}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      padding: 12,
-                      cursor: "pointer",
-                      textAlign: "left",
-                      border: fields.voiceId === v.voiceId ? "2px solid var(--violet, #6d3cf2)" : "1px solid var(--border, #e4e2f3)",
-                    }}
-                  >
-                    <span
+                  <div className="conn" key={v.voiceId}>
+                    <button
+                      type="button"
                       className="play"
-                      role="button"
                       aria-label={playingId === v.voiceId ? `Playing ${v.name}` : `Play ${v.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playVoice(v);
-                      }}
+                      onClick={() => playVoice(v)}
                     >
                       {playingId === v.voiceId ? (
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -323,16 +325,24 @@ export function ProVoiceStudio({
                           <path d="M7 4.5v15l13-7.5-13-7.5z" />
                         </svg>
                       )}
-                    </span>
-                    <div style={{ flex: 1 }}>
+                    </button>
+                    <div>
                       <b>{v.name}</b>
-                      {fields.voiceId === v.voiceId && <span style={{ marginLeft: 8, color: "var(--violet, #6d3cf2)" }}>✓</span>}
                       <br />
                       <span className="sub">
                         {v.accent} {v.gender}, {v.descriptor}
                       </span>
                     </div>
-                  </button>
+                    <div className="row">
+                      {activeProfileVoiceId === v.voiceId ? (
+                        <span className="chip ok">Connected</span>
+                      ) : (
+                        <button className="btn soft" type="button" disabled={isPending} onClick={() => useVoice(v)}>
+                          {pendingVoiceId === v.voiceId ? "Using…" : "Use"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
@@ -466,7 +476,7 @@ export function ProVoiceStudio({
               {isPending ? "Saving…" : "Save profile"}
             </button>
             <button className="btn" type="button" disabled={isPending} onClick={() => save(true)}>
-              {isPending ? "Saving…" : "Save and use on calls"}
+              {isPending ? "Saving…" : "Use for calls"}
             </button>
           </div>
         </div>
