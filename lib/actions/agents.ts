@@ -112,7 +112,10 @@ function assembleConfig(partial: Partial<AgentBuilderConfig>, base?: Partial<Age
 
 export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can create an agent." };
   }
   if (!partial.voiceId) return { error: "Choose a voice first." };
@@ -195,7 +198,10 @@ export async function updateBuilderAgent(
   partial: Partial<AgentBuilderConfig>,
 ): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can edit an agent." };
   }
 
@@ -257,7 +263,10 @@ export async function updateBuilderAgent(
 
 export async function publishBuilderAgent(agentRowId: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can publish an agent." };
   }
 
@@ -287,7 +296,10 @@ export async function publishBuilderAgent(agentRowId: string): Promise<ActionSta
 
 export async function duplicateBuilderAgent(agentRowId: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can duplicate an agent." };
   }
   const planCheckClient = await createClient();
@@ -318,7 +330,10 @@ export async function duplicateBuilderAgent(agentRowId: string): Promise<ActionS
 
 export async function deleteBuilderAgent(agentRowId: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can delete an agent." };
   }
 
@@ -362,7 +377,15 @@ export async function deleteBuilderAgent(agentRowId: string): Promise<ActionStat
 // with no separate "deactivate" step required.
 export async function setActiveAgentForCalls(agentRowId: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    // Distinct from "not an owner" below — this is a stale/expired session
+    // (getCurrentMembership() returns null either way), and telling an
+    // actual owner "only the owner can do this" when they ARE the owner but
+    // just got signed out looks like a permissions bug instead of what it
+    // is: reload the page.
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can change which receptionist is in use." };
   }
 
@@ -416,7 +439,10 @@ const STANDARD_VOICE_MARKER = { standardVoiceSlot: true } as const;
 
 export async function useStandardVoice(voiceId: string, voiceName: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can change the receptionist's voice." };
   }
   if (!voiceId) return { error: "Choose a voice first." };
@@ -495,7 +521,10 @@ export async function useStandardVoice(voiceId: string, voiceName: string): Prom
 
 export async function importExistingAgent(retellAgentId: string): Promise<ActionState> {
   const membership = await getCurrentMembership();
-  if (!membership || membership.role !== "owner") {
+  if (!membership) {
+    return { error: "Your session may have expired — refresh the page and try again." };
+  }
+  if (membership.role !== "owner") {
     return { error: "Only the business owner can import an agent." };
   }
 
