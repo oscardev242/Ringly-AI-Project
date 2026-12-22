@@ -39,11 +39,15 @@ export default async function AiReceptionistPage() {
   const allowCustomAgents = canCreateCustomVoiceAgent(planId);
   const customAgentMinPlan = minimumPlanFor("customVoiceAgents");
 
-  // The one receptionist actually wired to take real calls — whichever agent
-  // every one of this business's phone numbers currently points at (see
-  // setActiveAgentForCalls). Used purely to drive "in use" display here;
-  // app/api/webhooks/twilio/voice/route.ts is the real source of truth at
-  // call time.
+  // The one receptionist actually wired to take real calls. Mirrors
+  // app/api/webhooks/twilio/voice/route.ts's own resolution order exactly:
+  // a phone number's explicit retell_agent_id first, else the business's
+  // most-recently-assigned agent (retell_agents.assigned_at) — the fallback
+  // the webhook already uses for numbers (or businesses) that don't have an
+  // explicit per-number assignment. Without this second branch, a business
+  // with no phone_connections row yet (hasn't connected a number) could
+  // never see — or have recorded — which voice it picked: setActiveAgentForCalls
+  // would have nothing to update, every "Use" click would look like a no-op.
   let activeAgentId: string | null = null;
   let activeVoiceId: string | null = null;
   let activeAgentName: string | null = null;
@@ -57,11 +61,23 @@ export default async function AiReceptionistPage() {
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (activeConn?.retell_agent_id) {
+    let activeAgentRowId = activeConn?.retell_agent_id ?? null;
+    if (!activeAgentRowId) {
+      const { data: mostRecentlyAssigned } = await supabase
+        .from("retell_agents")
+        .select("id")
+        .eq("business_id", membership.businessId)
+        .not("assigned_at", "is", null)
+        .order("assigned_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      activeAgentRowId = mostRecentlyAssigned?.id ?? null;
+    }
+    if (activeAgentRowId) {
       const { data: activeAgentRow } = await supabase
         .from("retell_agents")
         .select("id, name, voice_id, config")
-        .eq("id", activeConn.retell_agent_id)
+        .eq("id", activeAgentRowId)
         .maybeSingle();
       activeAgentId = activeAgentRow?.id ?? null;
       activeVoiceId = activeAgentRow?.voice_id ?? null;

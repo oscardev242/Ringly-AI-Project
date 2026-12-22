@@ -375,6 +375,23 @@ export async function setActiveAgentForCalls(agentRowId: string): Promise<Action
     .maybeSingle();
   if (!row) return { error: "Agent not found." };
 
+  // Always bump assigned_at — this is the field app/api/webhooks/twilio/
+  // voice/route.ts already falls back to ("the business's most-recently-
+  // assigned agent") when a phone number has no more specific
+  // retell_agent_id of its own. Without this, a business with no connected
+  // phone number yet (or a number whose row predates one) has nowhere to
+  // record "this is the voice I picked" — the UI would show every Use
+  // click as a silent no-op, since the very next line only updates rows
+  // that may not exist.
+  const { error: assignError } = await supabase
+    .from("retell_agents")
+    .update({ assigned_at: new Date().toISOString() })
+    .eq("id", agentRowId);
+  if (assignError) {
+    console.error("[setActiveAgentForCalls] assigned_at update failed:", assignError);
+    return { error: "Couldn't switch the active receptionist. Try again." };
+  }
+
   const { error } = await supabase
     .from("phone_connections")
     .update({ retell_agent_id: agentRowId })

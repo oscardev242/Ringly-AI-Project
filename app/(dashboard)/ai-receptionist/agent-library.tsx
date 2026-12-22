@@ -276,7 +276,7 @@ function AgentRow({
       <div className="row">
         {!isActive && (
           <button className="btn soft" type="button" disabled={isPending} onClick={() => run(onUseForCalls)}>
-            Use for calls
+            {isPending ? "Connecting…" : "Use for calls"}
           </button>
         )}
         <button className="btn soft" type="button" disabled={isPending} onClick={() => setEditing(true)}>
