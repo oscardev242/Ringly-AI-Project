@@ -133,14 +133,23 @@
   line-height: 1.3;
   font-size: 15px;
 }
-.ringly-app .me > div {
+.ringly-app .me > div,
+.ringly-app .me > a:not(.profile-link) {
   flex: 1;
+}
+.ringly-app .me > a:not(.profile-link) {
+  text-decoration: none;
+  color: inherit;
+}
+.ringly-app .me > a:not(.profile-link):hover b {
+  text-decoration: underline;
 }
 .ringly-app .me b,
 .ringly-app .me span {
   display: block;
 }
-.ringly-app .me div span {
+.ringly-app .me div span,
+.ringly-app .me a span {
   font-size: 13.5px;
   color: var(--muted);
 }
@@ -1185,4 +1194,348 @@
     width: 58px;
     padding-inline: 4px;
   }
+}
+
+/* profile page */
+.ringly-app .profile-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin-bottom: 24px;
+}
+.ringly-app .profile-who > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ringly-app .profile-avatar {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--violet);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+.ringly-app .profile-details {
+  padding: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 22px 28px;
+}
+.ringly-app .profile-details dt {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0;
+}
+.ringly-app .profile-details dd {
+  margin: 2px 0 0;
+  font-weight: 500;
+}
+.ringly-app .profile-glance {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ringly-app .profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.ringly-app .profile-head > div:first-child {
+  flex: 1 1 280px;
+}
+.ringly-app .profile-periods {
+  padding: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.ringly-app .profile-periods button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--ink);
+}
+.ringly-app .profile-periods button[aria-pressed="true"] {
+  background: var(--violet);
+  color: #fff;
+}
+.ringly-app .profile-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px 16px;
+}
+.ringly-app .profile-dates label {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ringly-app .profile-dates input {
+  display: block;
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+}
+.ringly-app .profile-dates p {
+  flex: 1 1 260px;
+  color: var(--red);
+  font-weight: 500;
+  margin: 0;
+}
+.ringly-app .profile-hero {
+  border-radius: 20px;
+  background: var(--violet-dark);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+.ringly-app .profile-hero h3 {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--on-deep, #ddd0fa);
+}
+.ringly-app .profile-total {
+  flex: 1 1 250px;
+  padding: 32px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--on-deep, #ddd0fa);
+}
+.ringly-app .profile-total strong {
+  display: block;
+  margin: 6px 0 12px;
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+.ringly-app .profile-chart {
+  flex: 3 1 420px;
+  min-width: 0;
+  padding: 28px 32px 22px;
+  background: var(--violet);
+}
+.ringly-app .profile-plot {
+  position: relative;
+  height: 180px;
+  margin: 30px 0 0 30px;
+}
+.ringly-app .profile-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+.ringly-app .profile-tick span {
+  position: absolute;
+  right: 100%;
+  top: -10px;
+  padding-right: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--on-deep, #ddd0fa);
+}
+.ringly-app .profile-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 10px;
+}
+.ringly-app .profile-dense .profile-cols,
+.ringly-app .profile-dense .profile-axis {
+  gap: 3px;
+}
+.ringly-app .profile-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ringly-app .profile-col i {
+  width: 100%;
+  max-width: 44px;
+  border-radius: 4px 4px 0 0;
+  background: rgba(255, 255, 255, 0.45);
+  font-style: normal;
+  display: block;
+}
+.ringly-app .profile-col:hover i {
+  background: #fff;
+}
+.ringly-app .profile-tip {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ringly-app .profile-tip b {
+  display: block;
+  font-weight: 600;
+}
+.ringly-app .profile-col:hover .profile-tip {
+  display: block;
+}
+.ringly-app .profile-axis {
+  display: flex;
+  gap: 10px;
+  height: 26px;
+  margin-left: 30px;
+  padding-top: 6px;
+  font-size: 13px;
+  color: var(--on-deep, #ddd0fa);
+}
+.ringly-app .profile-axis span {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ringly-app .profile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 20px;
+}
+.ringly-app .profile-stats div {
+  flex: 1 1 160px;
+  padding: 20px;
+  background: #fff;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ringly-app .profile-stats b {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ringly-app .profile-lower {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 36px 24px;
+}
+.ringly-app .profile-lower section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ringly-app .profile-freq {
+  flex: 2 1 560px;
+  min-width: 0;
+}
+.ringly-app .profile-scroll {
+  flex: 1;
+  overflow-x: auto;
+}
+.ringly-app .profile-freq table {
+  width: 100%;
+  min-width: 540px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.ringly-app .profile-freq th,
+.ringly-app .profile-freq td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ringly-app .profile-freq tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.ringly-app .profile-freq thead th {
+  padding-block: 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ringly-app .profile-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+.ringly-app .profile-person span {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--lav);
+  color: var(--violet);
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+}
+.ringly-app .profile-side {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.ringly-app .profile-rank {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ringly-app .profile-rank div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+}
+.ringly-app .profile-rank i {
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bright);
+  font-style: normal;
+  display: block;
+}
+.ringly-app .profile-rank b {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ringly-app .profile-link {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  line-height: 0;
 }

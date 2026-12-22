@@ -144,11 +144,13 @@ export default async function DashboardLayout({
             ))}
           </nav>
           <div className="me">
-            <span className="avatar">{initials}</span>
-            <div>
+            <Link href="/profile" className="profile-link" aria-label="View profile">
+              <span className="avatar">{initials}</span>
+            </Link>
+            <Link href="/profile">
               <b>{membership.firstName}</b>
               <span>{membership.businessName}</span>
-            </div>
+            </Link>
             <form action={signOut} style={{ flexBasis: "100%" }}>
               <button type="submit" className="out">
                 Sign out
