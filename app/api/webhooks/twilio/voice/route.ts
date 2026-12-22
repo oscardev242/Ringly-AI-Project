@@ -175,6 +175,20 @@ export async function POST(request: Request) {
     return sayAndHangup("Sorry, we couldn't connect your call right now. Goodbye.");
   }
 
+  // Confirms, per call, which actual Retell agent config this inbound call
+  // picked up — not just that registration succeeded.
+  console.log(
+    "[webhooks/twilio/voice] registered",
+    JSON.stringify({
+      businessId: phoneConnection.business_id,
+      retellAgentRowId: agent.id,
+      retellAgentId: agent.retell_agent_id,
+      agentVersion: registered.agent_version,
+      callId: registered.call_id,
+      callStatus: registered.call_status,
+    }),
+  );
+
   const { error } = await supabase.from("calls").insert({
     business_id: phoneConnection.business_id,
     phone_connection_id: phoneConnection.id,

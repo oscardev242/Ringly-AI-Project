@@ -495,7 +495,12 @@ export type RegisterPhoneCallInput = {
   retellLlmDynamicVariables?: Record<string, string>;
 };
 
-export type RegisteredCall = { call_id: string; call_status: string };
+// agent_version is the version Retell actually resolved for this call (confirmed
+// live: with no agent_version in the request, an empty/unassigned "prod" tag
+// resolves to the agent's latest version, published or not — not a stale
+// pinned one) — logged by the caller so a real call's version is visible
+// without a separate get-call lookup.
+export type RegisteredCall = { call_id: string; call_status: string; agent_version?: number };
 
 // Tells Retell a call is about to arrive before Twilio dials the SIP leg —
 // see docs.retellai.com/deploy/custom-telephony for why this two-step

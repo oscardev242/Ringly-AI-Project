@@ -109,6 +109,33 @@ const PRONUNCIATION_ALPHABETS = new Set(["ipa", "cmu", "pinyin", "jyutping"]);
 // out so a real rejection (e.g. "pronunciation_dictionary word must be
 // unique", an out-of-range field, an unsupported alphabet for this voice)
 // reaches the user as its own message instead of a generic one.
+// Structured, secret-free sync logging — lets a real "did this reach
+// Retell, and as what" question be answered from logs alone instead of
+// re-deriving it by poking the API by hand. Never logs API keys, prompt
+// text, or caller-identifying data.
+function logSync(
+  action: string,
+  info: {
+    businessId: string;
+    retellAgentId: string;
+    retellLlmId: string;
+    agentVersion: number;
+    isPublished: boolean;
+    fields: {
+      voiceId: string;
+      voiceSpeed: number;
+      voiceTemperature: number;
+      responsiveness: number;
+      interruptionSensitivity: number;
+      enableBackchannel: boolean;
+      ambientSound: string | null;
+      pronunciationEntryCount: number;
+    };
+  },
+): void {
+  console.log(`[${action}]`, JSON.stringify(info));
+}
+
 function retellErrorMessage(err: RetellApiError): string {
   try {
     const parsed = JSON.parse(err.body) as { error_message?: string };
@@ -217,6 +244,23 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
     });
     agentId = agent.agent_id;
     llmId = llm.llm_id;
+    logSync("createBuilderAgent", {
+      businessId: membership.businessId,
+      retellAgentId: agentId,
+      retellLlmId: llmId,
+      agentVersion: 0,
+      isPublished: false,
+      fields: {
+        voiceId: config.voiceId,
+        voiceSpeed: config.voiceSpeed,
+        voiceTemperature: config.voiceTemperature,
+        responsiveness: config.responsiveness,
+        interruptionSensitivity: config.interruptionSensitivity,
+        enableBackchannel: config.enableBackchannel,
+        ambientSound: config.ambientSound,
+        pronunciationEntryCount: config.pronunciationDictionary.length,
+      },
+    });
   } catch (err) {
     console.error("[createBuilderAgent] Retell API call failed:", err);
     if (err instanceof RetellApiError) return { error: retellErrorMessage(err) };
@@ -362,6 +406,23 @@ export async function updateBuilderAgent(
       console.error("[updateBuilderAgent] db update failed:", error);
       return { error: "Updated the agent in Retell, but saving it here failed." };
     }
+    logSync("updateBuilderAgent", {
+      businessId: membership.businessId,
+      retellAgentId,
+      retellLlmId,
+      agentVersion: latestVersion,
+      isPublished,
+      fields: {
+        voiceId: config.voiceId,
+        voiceSpeed: config.voiceSpeed,
+        voiceTemperature: config.voiceTemperature,
+        responsiveness: config.responsiveness,
+        interruptionSensitivity: config.interruptionSensitivity,
+        enableBackchannel: config.enableBackchannel,
+        ambientSound: config.ambientSound,
+        pronunciationEntryCount: config.pronunciationDictionary.length,
+      },
+    });
   } catch (err) {
     console.error("[updateBuilderAgent] Retell API call failed:", err);
     if (err instanceof RetellApiError) return { error: retellErrorMessage(err) };
