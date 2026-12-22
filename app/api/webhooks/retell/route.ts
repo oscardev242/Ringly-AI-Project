@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     .from("calls")
     .update(update)
     .eq("retell_call_id", call.call_id)
-    .select("id, business_id, customer_id, from_number, to_number")
+    .select("id, business_id, customer_id, from_number, to_number, is_demo")
     .maybeSingle();
   if (error || !callRow) {
     if (error) console.error(`[webhooks/retell] calls update failed for ${event}:`, error);
@@ -119,8 +119,11 @@ export async function POST(request: Request) {
 
   // Everything below only runs once analysis has actually completed —
   // scheduling a follow-up or raising an alert off a mid-call event would
-  // be premature.
-  if (event !== "call_analyzed" || !outcome) return new NextResponse(null, { status: 204 });
+  // be premature. A demo call ("Test your receptionist") gets its
+  // transcript/outcome recorded above like any other call, but never
+  // triggers real customer-facing automations (SMS, email alerts, value
+  // recompute) — enforced here server-side, not by the frontend.
+  if (event !== "call_analyzed" || !outcome || callRow.is_demo) return new NextResponse(null, { status: 204 });
 
   const planId = await getBusinessPlanId(supabase, callRow.business_id);
 

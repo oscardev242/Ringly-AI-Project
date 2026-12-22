@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     );
     return toolResult({ booked: false, reason: "Couldn't identify this business. Take a message instead." });
   }
-  const { businessId, callerPhoneFallback } = resolved;
+  const { businessId, callerPhoneFallback, isDemo } = resolved;
 
   const customerName = args.customer_name?.trim();
   const service = args.service?.trim();
@@ -113,6 +113,24 @@ export async function POST(request: Request) {
   const durationMinutes =
     typeof args.duration_minutes === "number" && args.duration_minutes > 0 ? args.duration_minutes : 60;
   const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60000);
+
+  // Demo/test call ("Test your receptionist") — every real-booking input
+  // above (missing fields, bad date, past time) still gets validated
+  // normally so the demo behaves like the real thing, but nothing past this
+  // point (calendar lookup, Apiroc event, Supabase appointment/customer
+  // rows) is allowed to actually happen for it.
+  if (isDemo) {
+    const confirmation = startsAtDate.toLocaleString("en-US", {
+      timeZone,
+      dateStyle: "full",
+      timeStyle: "short",
+    });
+    return toolResult({
+      booked: true,
+      demo: true,
+      confirmation: `Booked for ${confirmation}. (This is a test call — no real appointment was created.)`,
+    });
+  }
 
   const { data: connection } = await supabase
     .from("calendar_connections")

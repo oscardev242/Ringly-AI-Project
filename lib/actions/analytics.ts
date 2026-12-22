@@ -104,12 +104,14 @@ export async function getAnalytics(
         .from("calls")
         .select("id, status, outcome, duration_seconds, from_number, started_at, created_at, call_analysis")
         .eq("business_id", membership.businessId)
+        .eq("is_demo", false)
         .gte("created_at", rangeStart.toISOString())
         .lt("created_at", rangeEnd.toISOString()),
       supabase
         .from("calls")
         .select("id, duration_seconds, from_number, created_at")
         .eq("business_id", membership.businessId)
+        .eq("is_demo", false)
         .gte("created_at", prevRangeStart.toISOString())
         .lt("created_at", rangeStart.toISOString()),
       supabase
@@ -126,8 +128,9 @@ export async function getAnalytics(
         .from("calls")
         .select("from_number, created_at")
         .eq("business_id", membership.businessId)
+        .eq("is_demo", false)
         .lt("created_at", rangeEnd.toISOString()),
-      supabase.from("calls").select("id").eq("business_id", membership.businessId).limit(1),
+      supabase.from("calls").select("id").eq("business_id", membership.businessId).eq("is_demo", false).limit(1),
       supabase.from("appointments").select("id").eq("business_id", membership.businessId).limit(1),
     ]);
 

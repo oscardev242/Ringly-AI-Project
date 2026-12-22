@@ -91,12 +91,29 @@ describe("POST /api/webhooks/retell/save-caller-details", () => {
     expect(mocks.findOrCreateCustomer).not.toHaveBeenCalled();
   });
 
-  it("does nothing when there's no caller phone number to match against", async () => {
+  it("pretends to save without writing anything for a demo call (resolved via the agent fallback, no calls row)", async () => {
     const mocks = await setup();
     mocks.isValidRetellSignature.mockReturnValue(true);
     const supabase = makeSupabaseMock([
-      { data: null, error: null }, // calls lookup (no row — e.g. a web test call)
+      { data: null, error: null }, // calls lookup (no row — a web test call)
       { data: { business_id: "biz-1" }, error: null }, // retell_agents fallback
+    ]);
+    mocks.createAdminClient.mockReturnValue(supabase as never);
+
+    const { POST } = await import("@/app/api/webhooks/retell/save-caller-details/route");
+    const res = await POST(postRequest({ call: CALL, args: { customer_name: "Pat Rivera" } }));
+    const body = await res.json();
+
+    expect(body.saved).toBe(true);
+    expect(body.demo).toBe(true);
+    expect(mocks.findOrCreateCustomer).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when there's no caller phone number to match against (a real call, resolved via its own calls row)", async () => {
+    const mocks = await setup();
+    mocks.isValidRetellSignature.mockReturnValue(true);
+    const supabase = makeSupabaseMock([
+      { data: { business_id: "biz-1", from_number: null, is_demo: false }, error: null }, // calls lookup
     ]);
     mocks.createAdminClient.mockReturnValue(supabase as never);
 

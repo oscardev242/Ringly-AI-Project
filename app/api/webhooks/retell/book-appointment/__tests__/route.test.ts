@@ -213,6 +213,25 @@ describe("POST /api/webhooks/retell/book-appointment", () => {
     });
   });
 
+  it("pretends to book for a demo call (resolved via the agent fallback, no calls row) without touching the calendar", async () => {
+    const mocks = await setup();
+    mocks.isValidRetellSignature.mockReturnValue(true);
+    const supabase = makeSupabaseMock([
+      { data: null, error: null }, // calls lookup (no row — a web test call)
+      { data: { business_id: "biz-1" }, error: null }, // retell_agents fallback
+      { data: { timezone: "UTC" }, error: null }, // businesses
+    ]);
+    mocks.createAdminClient.mockReturnValue(supabase as never);
+
+    const { POST } = await import("@/app/api/webhooks/retell/book-appointment/route");
+    const res = await POST(postRequest({ call: CALL, args: VALID_ARGS }));
+    const body = await res.json();
+
+    expect(body).toMatchObject({ booked: true, demo: true });
+    expect(mocks.listCalendars).not.toHaveBeenCalled();
+    expect(mocks.confirmBooking).not.toHaveBeenCalled();
+  });
+
   it("falls back to the caller's number when the agent didn't capture one", async () => {
     const mocks = await setup();
     mocks.isValidRetellSignature.mockReturnValue(true);

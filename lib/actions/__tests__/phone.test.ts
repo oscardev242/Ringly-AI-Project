@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/current-business", () => ({ getCurrentMembership: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 vi.mock("@/lib/twilio", () => ({
   searchAvailableUsNumbers: vi.fn(),
@@ -15,16 +16,26 @@ vi.mock("@/lib/twilio", () => ({
   getUsLocalNumberPricing: vi.fn(),
 }));
 
+class MockRetellApiError extends Error {
+  status: number;
+  constructor(method: string, path: string, status: number, body: string) {
+    super(`Retell ${method} ${path} failed: ${status} ${body}`);
+    this.status = status;
+  }
+}
+
 vi.mock("@/lib/retell", () => ({
   createRetellLlm: vi.fn(),
   updateRetellLlm: vi.fn(),
   createAgent: vi.fn(),
   updateAgent: vi.fn(),
+  getAgent: vi.fn(),
   deleteAgent: vi.fn(),
   deleteRetellLlm: vi.fn(),
   listVoices: vi.fn(),
   createWebCall: vi.fn(),
   transferCallTool: vi.fn(),
+  RetellApiError: MockRetellApiError,
 }));
 
 vi.mock("@/lib/knowledge-text", () => ({

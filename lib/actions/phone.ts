@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentMembership } from "@/lib/current-business";
 import {
   createRetellLlm,
   updateRetellLlm,
   createAgent,
   updateAgent,
+  getAgent,
   deleteAgent,
   deleteRetellLlm,
   listVoices,
@@ -15,6 +17,7 @@ import {
   transferCallTool,
   bookAppointmentTool,
   saveCallerDetailsTool,
+  RetellApiError,
   type TransferCallTool,
   type CustomTool,
   type RetellVoice,
@@ -518,6 +521,17 @@ export async function getCallHistory(
 // wording) while Twilio stays on Trial; transfer_call has no effect on a web
 // call (Retell: phone calls only), so that specific behavior still can't be
 // exercised here.
+//
+// A Supabase row existing in retell_agents never proves the Retell agent
+// itself still exists — it could have been deleted directly in Retell, or
+// never finished being created. getAgent() below is a live check against
+// Retell itself, not just a read of our own copy, before we ever hand the
+// browser an access token.
+//
+// The inserted `calls` row (is_demo: true) is what every tool webhook
+// (book-appointment, save-caller-details) and the call_analyzed webhook use
+// to recognize this as a test call and skip real external side effects —
+// see lib/retell-call.ts, app/api/webhooks/retell/route.ts.
 export async function startWebCallTest(): Promise<
   { error: string } | { callId: string; accessToken: string }
 > {
@@ -528,7 +542,7 @@ export async function startWebCallTest(): Promise<
   const [{ data: agent }, { data: business }] = await Promise.all([
     supabase
       .from("retell_agents")
-      .select("retell_agent_id, status")
+      .select("id, retell_agent_id, status")
       .eq("business_id", membership.businessId)
       .order("assigned_at", { ascending: false })
       .limit(1)
@@ -540,6 +554,16 @@ export async function startWebCallTest(): Promise<
     return { error: "Set up the AI receptionist first." };
   }
 
+  try {
+    await getAgent(agent.retell_agent_id);
+  } catch (err) {
+    console.error("[startWebCallTest] getAgent failed:", err);
+    if (err instanceof RetellApiError && err.status === 404) {
+      return { error: "Your receptionist's agent needs to be re-saved — open your voice settings and save or use it again." };
+    }
+    return { error: "Couldn't reach Retell to verify your receptionist. Try again." };
+  }
+
   const timeZone = business?.timezone || "UTC";
 
   try {
@@ -547,6 +571,22 @@ export async function startWebCallTest(): Promise<
       current_datetime: formatNowInTimeZone(timeZone),
       business_timezone: timeZone,
     });
+
+    const { error: insertError } = await createAdminClient().from("calls").insert({
+      business_id: membership.businessId,
+      retell_agent_id: agent.id,
+      retell_call_id: call.call_id,
+      direction: "inbound",
+      status: "registered",
+      is_demo: true,
+    });
+    if (insertError) {
+      // Not fatal to the test call itself, but it means this call won't be
+      // recognized as a demo call by the tool webhooks — log loudly so a
+      // real gap in the safety net doesn't go unnoticed.
+      console.error("[startWebCallTest] failed to insert demo calls row:", insertError);
+    }
+
     return { callId: call.call_id, accessToken: call.access_token };
   } catch (err) {
     console.error("[startWebCallTest] createWebCall failed:", err);

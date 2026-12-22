@@ -4,7 +4,16 @@ import { useRef, useState } from "react";
 import { RetellWebClient } from "retell-client-js-sdk";
 import { startWebCallTest } from "@/lib/actions/phone";
 
-type CallState = "idle" | "connecting" | "live" | "ended";
+// "connecting": waiting on our own server + Retell to hand back a call/token.
+// "joining": browser has the token and is asking for the mic / opening the
+// call's own connection — the step most likely to stall on a permission
+// prompt, so it gets its own copy rather than being lumped into "connecting".
+// "live": the call is actually up and carrying audio (Retell's own
+// call_ready event — this SDK's RetellWebClient doesn't expose a separate
+// agent-is-speaking signal, so "live" covers the whole active conversation
+// rather than a state this component doesn't actually know).
+// "ended": stopped, by either side, or finished normally.
+type CallState = "idle" | "connecting" | "joining" | "live" | "ended";
 
 // Lets the business owner actually talk to their configured AI receptionist
 // in the browser — real Retell conversation, zero Twilio involvement. This
@@ -27,9 +36,10 @@ export function WebCallTest() {
       return;
     }
 
+    setState("joining");
     const client = new RetellWebClient();
     clientRef.current = client;
-    client.on("call_started", () => setState("live"));
+    client.on("call_ready", () => setState("live"));
     client.on("call_ended", () => setState("ended"));
     client.on("error", (err: unknown) => {
       console.error("[WebCallTest] Retell client error:", err);
@@ -53,6 +63,8 @@ export function WebCallTest() {
     setState("ended");
   }
 
+  const isActive = state === "live" || state === "joining";
+
   return (
     <div className="conn">
       <span className="ico" aria-hidden="true">
@@ -64,13 +76,15 @@ export function WebCallTest() {
         <span className="sub">
           {state === "live"
             ? "Call in progress — talk into your microphone"
-            : state === "connecting"
-              ? "Connecting…"
-              : "A real conversation in your browser — no phone number needed"}
+            : state === "joining"
+              ? "Opening the call — allow microphone access if your browser asks"
+              : state === "connecting"
+                ? "Connecting…"
+                : "A real conversation in your browser — no phone number needed"}
         </span>
       </div>
       <div className="row">
-        {state === "live" ? (
+        {isActive ? (
           <button className="btn soft" type="button" onClick={handleStop}>
             End test call
           </button>

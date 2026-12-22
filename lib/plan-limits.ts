@@ -42,6 +42,7 @@ export async function hasReachedMonthlyCallCap(
     .from("calls")
     .select("id", { count: "exact", head: true })
     .eq("business_id", businessId)
+    .eq("is_demo", false)
     .gte("created_at", monthStartIso());
   if (error) {
     console.error("[hasReachedMonthlyCallCap] calls count failed:", error);

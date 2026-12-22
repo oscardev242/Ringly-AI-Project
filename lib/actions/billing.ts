@@ -194,6 +194,7 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
       .from("calls")
       .select("duration_seconds")
       .eq("business_id", membership.businessId)
+      .eq("is_demo", false)
       .gte("created_at", periodStart);
     if (callsError) {
       console.error("[getBillingOverview] calls query failed:", callsError);
@@ -249,6 +250,7 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
     .from("calls")
     .select("duration_seconds")
     .eq("business_id", membership.businessId)
+    .eq("is_demo", false)
     .gte("created_at", periodStart);
   if (callsError) {
     console.error("[getBillingOverview] calls query failed:", callsError);

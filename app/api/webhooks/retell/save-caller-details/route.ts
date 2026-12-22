@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     );
     return toolResult({ saved: false, reason: "Couldn't identify this business." });
   }
-  const { businessId, callerPhoneFallback } = resolved;
+  const { businessId, callerPhoneFallback, isDemo } = resolved;
 
   const customerName = args.customer_name?.trim() || undefined;
   const customerEmail = args.customer_email?.trim() || undefined;
@@ -66,9 +66,14 @@ export async function POST(request: Request) {
   if (!customerName && !customerEmail) {
     return toolResult({ saved: false, reason: "Nothing to save yet — no name or email given." });
   }
+  // Demo/test call — pretend it saved (this tool is silent to the caller
+  // either way, see saveCallerDetailsTool) without writing a real customer
+  // record for a call that was never a real customer.
+  if (isDemo) {
+    return toolResult({ saved: true, demo: true });
+  }
   if (!callerPhoneFallback) {
-    // No phone to match on (e.g. a web test call with neither a `calls` row
-    // nor a direct phone argument) — nothing to find-or-create against.
+    // No phone to match on — nothing to find-or-create against.
     return toolResult({ saved: false, reason: "No caller phone number to match this against." });
   }
 

@@ -276,12 +276,14 @@ export async function getProfileStats(input: {
       .from("calls")
       .select("id, created_at")
       .eq("business_id", membership.businessId)
+      .eq("is_demo", false)
       .gte("created_at", from.toISOString())
       .lt("created_at", toExclusive.toISOString()),
     supabase
       .from("calls")
       .select("id")
       .eq("business_id", membership.businessId)
+      .eq("is_demo", false)
       .gte("created_at", prevFrom.toISOString())
       .lt("created_at", prevToExclusive.toISOString()),
     supabase

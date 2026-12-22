@@ -77,12 +77,14 @@ export async function getOverviewData(): Promise<OverviewData | { error: string 
       .from("calls")
       .select("id, outcome")
       .eq("business_id", membership.businessId)
+      .eq("is_demo", false)
       .gte("created_at", todayStart.toISOString())
       .lt("created_at", todayEnd.toISOString()),
     supabase
       .from("calls")
       .select("id, outcome, status, summary, from_number, created_at")
       .eq("business_id", membership.businessId)
+      .eq("is_demo", false)
       .gte("created_at", weekAgo.toISOString())
       .order("created_at", { ascending: false })
       .limit(50),
@@ -96,6 +98,7 @@ export async function getOverviewData(): Promise<OverviewData | { error: string 
       .from("calls")
       .select("id, from_number, outcome, created_at")
       .eq("business_id", membership.businessId)
+      .eq("is_demo", false)
       .order("created_at", { ascending: false })
       .limit(5),
     supabase
