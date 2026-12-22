@@ -580,7 +580,7 @@ export function KnowledgeClient({
                   ? `${realFaqs.length} answered`
                   : "None added yet."}
               </dd>
-              <dt>Anything else</dt>
+              <dt>Custom business knowledge</dt>
               <dd>
                 {notes.length ? `${notes.length} note${notes.length === 1 ? "" : "s"}` : "Nothing added yet."}
               </dd>
@@ -588,7 +588,7 @@ export function KnowledgeClient({
           </section>
 
           <section className="card">
-            <h2>Tell Ringly anything else</h2>
+            <h2>Custom business knowledge</h2>
             <p className="sub">
               Type any other detail callers might ask about — Ringly will use it the same way it uses everything
               above.
@@ -628,7 +628,7 @@ export function KnowledgeClient({
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     placeholder="e.g. We don't do gas jobs, only water and drainage"
-                    aria-label="Tell Ringly anything else"
+                    aria-label="Custom business knowledge"
                     disabled={!canEdit || isAddingNote}
                   />
                   <button className="btn" type="submit" disabled={!canEdit || isAddingNote}>
