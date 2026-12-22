@@ -241,6 +241,19 @@ export type PostCallAnalysisField = {
   choices?: string[];
 };
 
+// Retell's real pronunciation_dictionary field (docs.retellai.com/build/
+// add-pronunciation) — lives on the agent, not the LLM. Which alphabets a
+// given voice actually applies at runtime depends on its provider/model
+// (e.g. Cartesia: ipa only; most ElevenLabs multilingual models: none);
+// Retell itself is the source of truth for that, so this isn't validated
+// client-side beyond "no duplicate words" — an unsupported alphabet is
+// surfaced as whatever error Retell returns, not silently dropped.
+export type PronunciationEntry = {
+  word: string;
+  alphabet: "ipa" | "cmu" | "pinyin" | "jyutping";
+  phoneme: string;
+};
+
 export type CreateAgentInput = {
   agentName: string;
   llmId: string;
@@ -254,6 +267,7 @@ export type CreateAgentInput = {
   language?: string;
   webhookUrl: string;
   postCallAnalysisData?: PostCallAnalysisField[];
+  pronunciationDictionary?: PronunciationEntry[] | null;
 };
 
 export type RetellAgent = { agent_id: string };
@@ -277,6 +291,9 @@ export async function createAgent(input: CreateAgentInput): Promise<RetellAgent>
       language: input.language ?? "en-US",
       webhook_url: input.webhookUrl,
       post_call_analysis_data: input.postCallAnalysisData ?? [],
+      ...(input.pronunciationDictionary?.length
+        ? { pronunciation_dictionary: input.pronunciationDictionary }
+        : {}),
     }),
   });
 }
@@ -292,6 +309,7 @@ export type UpdateAgentInput = {
   ambientSound?: string | null;
   language?: string;
   postCallAnalysisData?: PostCallAnalysisField[];
+  pronunciationDictionary?: PronunciationEntry[] | null;
 };
 
 export async function updateAgent(agentId: string, input: UpdateAgentInput): Promise<RetellAgent> {
@@ -306,6 +324,10 @@ export async function updateAgent(agentId: string, input: UpdateAgentInput): Pro
   if (input.ambientSound !== undefined) body.ambient_sound = input.ambientSound;
   if (input.language !== undefined) body.language = input.language;
   if (input.postCallAnalysisData !== undefined) body.post_call_analysis_data = input.postCallAnalysisData;
+  // undefined = leave alone; null or [] both clear it (Retell: set to null to remove).
+  if (input.pronunciationDictionary !== undefined) {
+    body.pronunciation_dictionary = input.pronunciationDictionary?.length ? input.pronunciationDictionary : null;
+  }
   return retellFetch<RetellAgent>(`/update-agent/${agentId}`, {
     method: "PATCH",
     body: JSON.stringify(body),

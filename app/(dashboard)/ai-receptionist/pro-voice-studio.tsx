@@ -49,6 +49,7 @@ function fieldsFrom(
     enableBackchannel: c.enableBackchannel ?? DEFAULT_BUILDER_CONFIG.enableBackchannel,
     ambientSound: c.ambientSound ?? DEFAULT_BUILDER_CONFIG.ambientSound,
     pronunciationNotes: c.pronunciationNotes ?? DEFAULT_BUILDER_CONFIG.pronunciationNotes,
+    pronunciationDictionary: c.pronunciationDictionary ?? DEFAULT_BUILDER_CONFIG.pronunciationDictionary,
   };
 }
 
@@ -410,15 +411,106 @@ export function ProVoiceStudio({
         )}
 
         {tab === "Pronunciation" && (
-          <label className="field">
-            <span>How to say specific words</span>
-            <textarea
-              rows={4}
-              value={fields.pronunciationNotes}
-              onChange={(e) => set("pronunciationNotes", e.target.value)}
-              placeholder={'One per line, e.g. "Apiroc" is said "AY-pih-rok"'}
-            />
-          </label>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <label className="field">
+              <span>General reading notes</span>
+              <textarea
+                rows={3}
+                value={fields.pronunciationNotes}
+                onChange={(e) => set("pronunciationNotes", e.target.value)}
+                placeholder="e.g. read phone numbers digit by digit"
+              />
+            </label>
+
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <span style={{ fontWeight: 600, fontSize: 14 }}>Exact pronunciations</span>
+                <button
+                  type="button"
+                  className="btn soft"
+                  onClick={() =>
+                    set("pronunciationDictionary", [
+                      ...fields.pronunciationDictionary,
+                      { word: "", alphabet: "ipa", phoneme: "" },
+                    ])
+                  }
+                >
+                  + Add word
+                </button>
+              </div>
+              <p style={{ fontSize: 13, color: "var(--muted, #666)", marginTop: 0 }}>
+                For a specific word or name the voice mispronounces — a company name, a street, a hard-to-say
+                customer name. Applied by the voice itself, not just read as an instruction. Which alphabets work
+                depends on the selected voice.
+              </p>
+              {fields.pronunciationDictionary.length === 0 && (
+                <p style={{ fontSize: 13, color: "var(--muted, #666)" }}>No exact pronunciations added yet.</p>
+              )}
+              {fields.pronunciationDictionary.map((entry, i) => (
+                <div
+                  key={i}
+                  style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}
+                >
+                  <input
+                    style={{ flex: 2 }}
+                    placeholder="Word or phrase"
+                    value={entry.word}
+                    onChange={(e) =>
+                      set(
+                        "pronunciationDictionary",
+                        fields.pronunciationDictionary.map((row, j) =>
+                          j === i ? { ...row, word: e.target.value } : row,
+                        ),
+                      )
+                    }
+                  />
+                  <select
+                    style={{ flex: 1 }}
+                    value={entry.alphabet}
+                    onChange={(e) =>
+                      set(
+                        "pronunciationDictionary",
+                        fields.pronunciationDictionary.map((row, j) =>
+                          j === i ? { ...row, alphabet: e.target.value as typeof row.alphabet } : row,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="ipa">IPA</option>
+                    <option value="cmu">CMU</option>
+                    <option value="pinyin">Pinyin</option>
+                    <option value="jyutping">Jyutping</option>
+                  </select>
+                  <input
+                    style={{ flex: 2 }}
+                    placeholder="Phoneme, e.g. ˈæktʃuəli"
+                    value={entry.phoneme}
+                    onChange={(e) =>
+                      set(
+                        "pronunciationDictionary",
+                        fields.pronunciationDictionary.map((row, j) =>
+                          j === i ? { ...row, phoneme: e.target.value } : row,
+                        ),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="btn soft"
+                    aria-label={`Remove ${entry.word || "entry"}`}
+                    onClick={() =>
+                      set(
+                        "pronunciationDictionary",
+                        fields.pronunciationDictionary.filter((_, j) => j !== i),
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         {tab === "Conversation" && (

@@ -103,6 +103,48 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+const PRONUNCIATION_ALPHABETS = new Set(["ipa", "cmu", "pinyin", "jyutping"]);
+
+// Retell's error bodies are JSON like {"error_message": "..."} — pull that
+// out so a real rejection (e.g. "pronunciation_dictionary word must be
+// unique", an out-of-range field, an unsupported alphabet for this voice)
+// reaches the user as its own message instead of a generic one.
+function retellErrorMessage(err: RetellApiError): string {
+  try {
+    const parsed = JSON.parse(err.body) as { error_message?: string };
+    if (parsed.error_message) return `Retell rejected this configuration: ${parsed.error_message}`;
+  } catch {
+    // fall through to the generic message below
+  }
+  return "Couldn't save this with Retell. Try again.";
+}
+
+// Trims and drops blank rows, then rejects duplicate words — Retell's own
+// update-agent rejects a pronunciation_dictionary containing the same word
+// twice, so catch that here with a message that names the actual word
+// rather than surfacing Retell's raw 400 for something this easy to check
+// before ever making the request.
+function validatePronunciationDictionary(
+  entries: AgentBuilderConfig["pronunciationDictionary"] | undefined,
+): { entries: AgentBuilderConfig["pronunciationDictionary"] } | { error: string } {
+  const cleaned = (entries ?? [])
+    .map((e) => ({ word: e.word.trim(), alphabet: e.alphabet, phoneme: e.phoneme.trim() }))
+    .filter((e) => e.word || e.phoneme);
+
+  for (const e of cleaned) {
+    if (!e.word) return { error: "Every pronunciation entry needs a word or phrase." };
+    if (!e.phoneme) return { error: `Give "${e.word}" a phoneme, or remove it.` };
+    if (!PRONUNCIATION_ALPHABETS.has(e.alphabet)) return { error: `"${e.word}" has an invalid alphabet.` };
+  }
+  const seen = new Set<string>();
+  for (const e of cleaned) {
+    const key = e.word.toLowerCase();
+    if (seen.has(key)) return { error: `"${e.word}" is listed more than once — each word can only appear once.` };
+    seen.add(key);
+  }
+  return { entries: cleaned };
+}
+
 function assembleConfig(partial: Partial<AgentBuilderConfig>, base?: Partial<AgentBuilderConfig>): AgentBuilderConfig {
   const config: AgentBuilderConfig = {
     kind: "builder",
@@ -144,6 +186,9 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
   }
 
   const config = assembleConfig(partial);
+  const pronunciationResult = validatePronunciationDictionary(config.pronunciationDictionary);
+  if ("error" in pronunciationResult) return { error: pronunciationResult.error };
+  config.pronunciationDictionary = pronunciationResult.entries;
   const prompt = buildPromptFromConfig(config);
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
 
@@ -168,11 +213,13 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
       language: config.language,
       webhookUrl,
       postCallAnalysisData: CALL_ANALYSIS_FIELDS,
+      pronunciationDictionary: config.pronunciationDictionary,
     });
     agentId = agent.agent_id;
     llmId = llm.llm_id;
   } catch (err) {
     console.error("[createBuilderAgent] Retell API call failed:", err);
+    if (err instanceof RetellApiError) return { error: retellErrorMessage(err) };
     return { error: "Couldn't create the agent with Retell. Try again." };
   }
 
@@ -223,6 +270,9 @@ export async function updateBuilderAgent(
   if (!row || !row.retell_agent_id || !row.retell_llm_id) return { error: "Agent not found." };
 
   const config = assembleConfig(partial, (row.config ?? {}) as Partial<AgentBuilderConfig>);
+  const pronunciationResult = validatePronunciationDictionary(config.pronunciationDictionary);
+  if ("error" in pronunciationResult) return { error: pronunciationResult.error };
+  config.pronunciationDictionary = pronunciationResult.entries;
   const prompt = buildPromptFromConfig(config);
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
 
@@ -263,6 +313,7 @@ export async function updateBuilderAgent(
         language: config.language,
         webhookUrl,
         postCallAnalysisData: CALL_ANALYSIS_FIELDS,
+        pronunciationDictionary: config.pronunciationDictionary,
       });
       retellAgentId = agent.agent_id;
       retellLlmId = llm.llm_id;
@@ -291,6 +342,7 @@ export async function updateBuilderAgent(
         ambientSound: config.ambientSound,
         language: config.language,
         postCallAnalysisData: CALL_ANALYSIS_FIELDS,
+        pronunciationDictionary: config.pronunciationDictionary,
       });
     }
 
@@ -312,6 +364,7 @@ export async function updateBuilderAgent(
     }
   } catch (err) {
     console.error("[updateBuilderAgent] Retell API call failed:", err);
+    if (err instanceof RetellApiError) return { error: retellErrorMessage(err) };
     return { error: "Couldn't update the agent with Retell. Try again." };
   }
 

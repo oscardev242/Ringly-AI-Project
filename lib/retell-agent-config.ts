@@ -5,6 +5,12 @@
 // buildAgentPrompt from lib/retell-prompt.ts; both can coexist since `config`
 // is untyped jsonb and each agent's own `config.kind` says which shape it is.
 
+export type PronunciationEntry = {
+  word: string;
+  alphabet: "ipa" | "cmu" | "pinyin" | "jyutping";
+  phoneme: string;
+};
+
 export type AgentBuilderConfig = {
   kind: "builder";
   agentName: string;
@@ -22,10 +28,15 @@ export type AgentBuilderConfig = {
   interruptionSensitivity: number;
   enableBackchannel: boolean;
   ambientSound: string | null;
-  // Pronunciation tab — Retell has no pronunciation-dictionary API field on
-  // cascading voice agents, so this is folded into the prompt itself (see
-  // buildPromptFromConfig) as plain instructions the agent reads and follows.
+  // Pronunciation tab. pronunciationNotes is free-text folded into the
+  // prompt (general reading instructions the agent follows, e.g. "say
+  // numbers digit by digit") — kept for whatever's already saved there.
+  // pronunciationDictionary is Retell's real, separate pronunciation_dictionary
+  // agent field (exact word -> phoneme overrides, applied by the voice engine
+  // itself, not the LLM) — which alphabets actually take effect depends on
+  // the selected voice's provider/model; Retell enforces that, not this app.
   pronunciationNotes: string;
+  pronunciationDictionary: PronunciationEntry[];
   language: string;
   welcomeMessage: string;
   systemPrompt: string;
@@ -52,6 +63,7 @@ export const DEFAULT_BUILDER_CONFIG: Omit<AgentBuilderConfig, "kind" | "agentNam
   enableBackchannel: true,
   ambientSound: null,
   pronunciationNotes: "",
+  pronunciationDictionary: [],
   language: "en-US",
   welcomeMessage: "Thanks for calling, how can I help you today?",
   systemPrompt:
