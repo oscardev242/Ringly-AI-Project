@@ -246,6 +246,11 @@ export type CreateAgentInput = {
   llmId: string;
   voiceId: string;
   voiceSpeed?: number;
+  voiceTemperature?: number;
+  responsiveness?: number;
+  interruptionSensitivity?: number;
+  enableBackchannel?: boolean;
+  ambientSound?: string | null;
   language?: string;
   webhookUrl: string;
   postCallAnalysisData?: PostCallAnalysisField[];
@@ -264,6 +269,11 @@ export async function createAgent(input: CreateAgentInput): Promise<RetellAgent>
       response_engine: { type: "retell-llm", llm_id: input.llmId },
       voice_id: input.voiceId,
       voice_speed: input.voiceSpeed ?? 1,
+      voice_temperature: input.voiceTemperature ?? 1,
+      responsiveness: input.responsiveness ?? 1,
+      interruption_sensitivity: input.interruptionSensitivity ?? 1,
+      enable_backchannel: input.enableBackchannel ?? true,
+      ...(input.ambientSound ? { ambient_sound: input.ambientSound } : {}),
       language: input.language ?? "en-US",
       webhook_url: input.webhookUrl,
       post_call_analysis_data: input.postCallAnalysisData ?? [],
@@ -275,6 +285,11 @@ export type UpdateAgentInput = {
   agentName?: string;
   voiceId?: string;
   voiceSpeed?: number;
+  voiceTemperature?: number;
+  responsiveness?: number;
+  interruptionSensitivity?: number;
+  enableBackchannel?: boolean;
+  ambientSound?: string | null;
   language?: string;
   postCallAnalysisData?: PostCallAnalysisField[];
 };
@@ -284,6 +299,11 @@ export async function updateAgent(agentId: string, input: UpdateAgentInput): Pro
   if (input.agentName !== undefined) body.agent_name = input.agentName;
   if (input.voiceId !== undefined) body.voice_id = input.voiceId;
   if (input.voiceSpeed !== undefined) body.voice_speed = input.voiceSpeed;
+  if (input.voiceTemperature !== undefined) body.voice_temperature = input.voiceTemperature;
+  if (input.responsiveness !== undefined) body.responsiveness = input.responsiveness;
+  if (input.interruptionSensitivity !== undefined) body.interruption_sensitivity = input.interruptionSensitivity;
+  if (input.enableBackchannel !== undefined) body.enable_backchannel = input.enableBackchannel;
+  if (input.ambientSound !== undefined) body.ambient_sound = input.ambientSound;
   if (input.language !== undefined) body.language = input.language;
   if (input.postCallAnalysisData !== undefined) body.post_call_analysis_data = input.postCallAnalysisData;
   return retellFetch<RetellAgent>(`/update-agent/${agentId}`, {

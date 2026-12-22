@@ -13,6 +13,19 @@ export type AgentBuilderConfig = {
   voiceId: string;
   voiceName: string;
   voiceSpeed: number;
+  // Delivery tab — maps straight to Retell's own agent-level voice tuning.
+  voiceTemperature: number;
+  responsiveness: number;
+  // Conversation tab — maps straight to Retell's own agent-level call-flow
+  // tuning (interruption handling, backchannel acknowledgements, ambient
+  // call-center noise).
+  interruptionSensitivity: number;
+  enableBackchannel: boolean;
+  ambientSound: string | null;
+  // Pronunciation tab — Retell has no pronunciation-dictionary API field on
+  // cascading voice agents, so this is folded into the prompt itself (see
+  // buildPromptFromConfig) as plain instructions the agent reads and follows.
+  pronunciationNotes: string;
   language: string;
   welcomeMessage: string;
   systemPrompt: string;
@@ -29,6 +42,12 @@ export const DEFAULT_BUILDER_CONFIG: Omit<AgentBuilderConfig, "kind" | "agentNam
   businessType: "other",
   personality: "Warm, professional and efficient — like an experienced human receptionist.",
   voiceSpeed: 1,
+  voiceTemperature: 1,
+  responsiveness: 1,
+  interruptionSensitivity: 1,
+  enableBackchannel: true,
+  ambientSound: null,
+  pronunciationNotes: "",
   language: "en-US",
   welcomeMessage: "Thanks for calling, how can I help you today?",
   systemPrompt:
@@ -73,5 +92,6 @@ ${config.emergencyHandling}
 
 Ending the call:
 ${config.callEndingBehavior}
-${config.knowledgeFaqs ? `\nBusiness knowledge and FAQs:\n${config.knowledgeFaqs}` : "\nNo business knowledge or FAQs have been added yet — never invent prices, hours or policies you don't have."}`;
+${config.knowledgeFaqs ? `\nBusiness knowledge and FAQs:\n${config.knowledgeFaqs}` : "\nNo business knowledge or FAQs have been added yet — never invent prices, hours or policies you don't have."}
+${config.pronunciationNotes.trim() ? `\nPronunciation:\n${config.pronunciationNotes.trim()}` : ""}`;
 }

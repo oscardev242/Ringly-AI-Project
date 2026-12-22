@@ -572,3 +572,39 @@ export async function getAvailableVoices(): Promise<RetellVoice[] | { error: str
     return { error: "Couldn't load voices from Retell." };
   }
 }
+
+export type PremiumVoiceOption = {
+  name: string;
+  voiceId: string;
+  gender: "male" | "female";
+  accent: "American" | "Australian" | "British";
+  descriptor: string;
+  previewAudioUrl: string | null;
+};
+
+// Pro Voice Studio's curated voice grid — cross-references the fixed
+// PREMIUM_VOICES alias list against the live Retell catalog so every tile
+// carries real, current preview audio rather than a baked-in URL. Readable
+// on every plan (browsing is free — only saving a profile is plan-gated), so
+// this is NOT behind canCreateCustomVoiceAgent.
+export async function getPremiumVoiceCatalog(): Promise<PremiumVoiceOption[] | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  try {
+    const { PREMIUM_VOICES } = await import("@/lib/premium-voices");
+    const voices = await listVoices();
+    const byId = new Map(voices.map((v) => [v.voice_id, v]));
+    return PREMIUM_VOICES.map((p) => ({
+      name: p.name,
+      voiceId: p.voiceId,
+      gender: p.gender,
+      accent: p.accent,
+      descriptor: p.descriptor,
+      previewAudioUrl: byId.get(p.voiceId)?.preview_audio_url ?? null,
+    }));
+  } catch (err) {
+    console.error("[getPremiumVoiceCatalog] listVoices failed:", err);
+    return { error: "Couldn't load voices from Retell." };
+  }
+}

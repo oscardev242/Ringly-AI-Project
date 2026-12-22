@@ -3,6 +3,10 @@
 import { useRef, useState } from "react";
 import { WebCallTest } from "../integrations/web-call-test";
 import type { RetellVoice } from "@/lib/retell";
+import type { BusinessAgentRow } from "@/lib/actions/agents";
+import type { PremiumVoiceOption } from "@/lib/actions/phone";
+import type { PlanId } from "@/lib/plans";
+import { ProVoiceStudio } from "./pro-voice-studio";
 
 const TONES = ["Friendly", "Professional", "Brief"] as const;
 type Tone = (typeof TONES)[number];
@@ -16,6 +20,7 @@ export function AiReceptionistClient({
   closesAt,
   voices,
   agentActive,
+  proVoiceStudio,
 }: {
   businessName: string;
   greeting: string;
@@ -23,6 +28,13 @@ export function AiReceptionistClient({
   closesAt: string;
   voices: RetellVoice[];
   agentActive: boolean;
+  proVoiceStudio: {
+    initialAgents: BusinessAgentRow[];
+    premiumVoices: PremiumVoiceOption[];
+    allowed: boolean;
+    currentPlanId: PlanId;
+    minPlanId: PlanId;
+  };
 }) {
   const [tone, setTone] = useState<Tone>("Friendly");
   const [words, setWords] = useState(DEFAULT_WORDS);
@@ -73,8 +85,13 @@ export function AiReceptionistClient({
               ))}
             </div>
           </div>
+        </section>
 
-          <h3 style={{ marginTop: 18, marginBottom: 4 }}>Voice on calls</h3>
+        <section className="card">
+          <div className="split">
+            <h2>Standard voices</h2>
+            <span className="sub">Included on every plan</span>
+          </div>
           {voices.length === 0 ? (
             <p className="empty" style={{ padding: "12px 0" }}>
               Couldn&apos;t load voices from Retell right now.
@@ -129,6 +146,14 @@ export function AiReceptionistClient({
             </div>
           )}
         </section>
+
+        <ProVoiceStudio
+          initialAgents={proVoiceStudio.initialAgents}
+          premiumVoices={proVoiceStudio.premiumVoices}
+          allowed={proVoiceStudio.allowed}
+          currentPlanId={proVoiceStudio.currentPlanId}
+          minPlanId={proVoiceStudio.minPlanId}
+        />
 
         <section className="card">
           <h2>When it answers</h2>
