@@ -116,7 +116,7 @@ export async function POST(request: Request) {
 
   if (pending.automation_type === "job_reminders" && pending.trigger_ref) {
     if (upper === "C" || upper === "CANCEL APPOINTMENT") {
-      const result = await cancelAppointmentCore(supabase, pending.trigger_ref);
+      const result = await cancelAppointmentCore(supabase, pending.trigger_ref, pending.id);
       await updateAutomationRun(supabase, pending.id, {
         status: "resolved",
         outcome: "error" in result ? "cancel_failed" : "cancelled_by_customer",

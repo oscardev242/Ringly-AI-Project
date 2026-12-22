@@ -128,6 +128,8 @@ export async function checkForwardingVerified(
     .from("calls")
     .select("id")
     .eq("phone_connection_id", phoneConnectionId)
+    .eq("direction", "inbound")
+    .eq("is_demo", false)
     .gte("created_at", row.forwarding_requested_at)
     .limit(1)
     .maybeSingle();

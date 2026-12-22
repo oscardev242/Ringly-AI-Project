@@ -295,14 +295,23 @@ export async function clearPendingRunsForTrigger(
   businessId: string,
   type: AutomationType,
   triggerRef: string,
+  excludeRunId?: string,
 ): Promise<void> {
-  const { error } = await supabase
+  let query = supabase
     .from("automation_runs")
     .delete()
     .eq("business_id", businessId)
     .eq("automation_type", type)
     .eq("trigger_ref", triggerRef)
     .in("status", ["scheduled", "awaiting_reply", "failed"]);
+  // Lets a caller that's about to resolve one specific run itself (e.g. the
+  // SMS reply handler marking "cancelled_by_customer") exclude that run from
+  // this sweep, so its own resolution isn't wiped out immediately after by
+  // the cleanup this function does for every *other* pending run on the same
+  // trigger. Omitted by callers with no specific run to preserve (e.g. a
+  // staff-initiated cancel from the dashboard).
+  if (excludeRunId) query = query.neq("id", excludeRunId);
+  const { error } = await query;
   if (error) console.error(`[clearPendingRunsForTrigger] delete failed for ${type}:`, error);
 }
 

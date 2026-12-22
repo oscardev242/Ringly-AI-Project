@@ -163,6 +163,7 @@ export type AppointmentMutationResult = { ok: true } | { error: string };
 export async function cancelAppointmentCore(
   supabase: SupabaseClient,
   appointmentId: string,
+  excludeRunId?: string,
 ): Promise<AppointmentMutationResult> {
   const { data: appointment } = await supabase
     .from("appointments")
@@ -197,7 +198,7 @@ export async function cancelAppointmentCore(
   // A cancelled appointment should never still get a reminder that was
   // mid-flight, and a cancel is the one case where it must not come back at
   // all (unlike reschedule, nothing will re-trigger this trigger_ref again).
-  await clearPendingRunsForTrigger(supabase, appointment.business_id, "job_reminders", appointmentId);
+  await clearPendingRunsForTrigger(supabase, appointment.business_id, "job_reminders", appointmentId, excludeRunId);
   return { ok: true };
 }
 
