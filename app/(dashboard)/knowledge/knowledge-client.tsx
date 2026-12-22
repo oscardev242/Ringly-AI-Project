@@ -239,6 +239,7 @@ export function KnowledgeClient({
         },
         messages,
         q,
+        notes.map((n) => ({ title: n.title, body: n.body })),
       );
       if ("error" in result) {
         setError(result.error);

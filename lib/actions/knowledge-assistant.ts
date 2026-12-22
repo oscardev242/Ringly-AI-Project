@@ -39,6 +39,15 @@ function priceLine(s: ServiceDraft): string {
   return `${s.name}: $${from || to}`;
 }
 
+export type NoteDraft = { title: string; body: string };
+
+function notesToText(notes: NoteDraft[]): string {
+  if (!notes.length) return "";
+  const lines = ["", "Additional notes (custom business knowledge):"];
+  for (const n of notes) lines.push(`- ${n.body}`);
+  return lines.join("\n");
+}
+
 function draftToText(draft: KnowledgeDraft): string {
   const lines: string[] = [];
 
@@ -89,6 +98,7 @@ export async function askFromDraftKnowledge(
   draft: KnowledgeDraft,
   history: ChatMessage[],
   question: string,
+  notes: NoteDraft[] = [],
 ): Promise<AskResult> {
   const membership = await getCurrentMembership();
   if (!membership) return { error: "Not signed in." };
@@ -110,7 +120,7 @@ export async function askFromDraftKnowledge(
   const systemPrompt = `You are Ringly, answering a caller for ${membership.businessName} by phone or chat. Answer ONLY using the BUSINESS KNOWLEDGE below — this is exactly what the owner has entered on their "Business knowledge" page so far, whether or not they've saved it. Never invent a price, policy, service, or fact that isn't here. If something isn't covered, say plainly that you don't have that information and the caller should ask the business directly — don't guess. Keep answers short and conversational, the way a receptionist would speak.
 
 BUSINESS KNOWLEDGE:
-${draftToText(draft)}`;
+${draftToText(draft)}${notesToText(notes)}`;
 
   const messages = [
     { role: "system" as const, content: systemPrompt },
