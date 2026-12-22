@@ -154,37 +154,44 @@ export function ProVoiceStudio({
     if (override) setFields(f);
     const previousIds = new Set(agents.map((a) => a.id));
     startTransition(async () => {
-      const res = selected ? await updateBuilderAgent(selected.id, f) : await createBuilderAgent(f);
-      if (res && "error" in res) {
-        setError(res.error);
-        return;
-      }
-      let refreshedResult = await listBusinessAgents();
-      if ("error" in refreshedResult) {
-        setError(refreshedResult.error);
-        return;
-      }
-      let refreshed = refreshedResult.filter(isVoiceProfile);
-      const rowId = selected ? selected.id : refreshed.find((a) => !previousIds.has(a.id))?.id;
-      if (publish && rowId) {
-        const publishRes = await publishBuilderAgent(rowId);
-        if (publishRes && "error" in publishRes) {
-          setAgents(refreshed);
-          setError(publishRes.error);
+      try {
+        const res = selected ? await updateBuilderAgent(selected.id, f) : await createBuilderAgent(f);
+        if (res && "error" in res) {
+          setError(res.error);
           return;
         }
-        const activeRes = await setActiveAgentForCalls(rowId);
-        if (activeRes && "error" in activeRes) {
-          setAgents(refreshed);
-          setError(activeRes.error);
+        let refreshedResult = await listBusinessAgents();
+        if ("error" in refreshedResult) {
+          setError(refreshedResult.error);
           return;
         }
-        refreshedResult = await listBusinessAgents();
-        if (!("error" in refreshedResult)) refreshed = refreshedResult.filter(isVoiceProfile);
+        let refreshed = refreshedResult.filter(isVoiceProfile);
+        const rowId = selected ? selected.id : refreshed.find((a) => !previousIds.has(a.id))?.id;
+        if (publish && rowId) {
+          const publishRes = await publishBuilderAgent(rowId);
+          if (publishRes && "error" in publishRes) {
+            setAgents(refreshed);
+            setError(publishRes.error);
+            return;
+          }
+          const activeRes = await setActiveAgentForCalls(rowId);
+          if (activeRes && "error" in activeRes) {
+            setAgents(refreshed);
+            setError(activeRes.error);
+            return;
+          }
+          refreshedResult = await listBusinessAgents();
+          if (!("error" in refreshedResult)) refreshed = refreshedResult.filter(isVoiceProfile);
+        }
+        setAgents(refreshed);
+        if (rowId) setSelectedId(rowId);
+        if (publish) router.refresh();
+      } catch {
+        // A network-level failure (dropped connection, aborted request) throws
+        // instead of returning {error}. Without this, the row/footer would
+        // just revert to "Use" with no message, looking like a no-op.
+        setError("Couldn't reach the server. Check your connection and try again.");
       }
-      setAgents(refreshed);
-      if (rowId) setSelectedId(rowId);
-      if (publish) router.refresh();
     });
   }
 

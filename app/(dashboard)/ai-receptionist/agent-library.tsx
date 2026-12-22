@@ -76,14 +76,18 @@ function AgentForm({
       transferNumber: fields.transferNumber.trim() || null,
     };
     startTransition(async () => {
-      const res = editingAgent
-        ? await updateBuilderAgent(editingAgent.id, payload)
-        : await createBuilderAgent(payload);
-      if (res && "error" in res) {
-        setError(res.error);
-        return;
+      try {
+        const res = editingAgent
+          ? await updateBuilderAgent(editingAgent.id, payload)
+          : await createBuilderAgent(payload);
+        if (res && "error" in res) {
+          setError(res.error);
+          return;
+        }
+        onDone();
+      } catch {
+        setError("Couldn't reach the server. Check your connection and try again.");
       }
-      onDone();
     });
   }
 
@@ -231,12 +235,19 @@ function AgentRow({
   function run(action: () => Promise<{ error: string } | undefined>) {
     setError(null);
     startTransition(async () => {
-      const res = await action();
-      if (res && "error" in res) {
-        setError(res.error);
-        return;
+      try {
+        const res = await action();
+        if (res && "error" in res) {
+          setError(res.error);
+          return;
+        }
+        onChanged();
+      } catch {
+        // A network-level failure (dropped connection, aborted request) throws
+        // instead of returning {error}. Without this, the button would just
+        // revert with no message, looking like a no-op.
+        setError("Couldn't reach the server. Check your connection and try again.");
       }
-      onChanged();
     });
   }
 
@@ -356,12 +367,16 @@ function ImportRow({
               return;
             }
             startTransition(async () => {
-              const res = await importExistingAgent(agent.agentId);
-              if (res && "error" in res) {
-                setError(res.error);
-                return;
+              try {
+                const res = await importExistingAgent(agent.agentId);
+                if (res && "error" in res) {
+                  setError(res.error);
+                  return;
+                }
+                onImported();
+              } catch {
+                setError("Couldn't reach the server. Check your connection and try again.");
               }
-              onImported();
             });
           }}
         >

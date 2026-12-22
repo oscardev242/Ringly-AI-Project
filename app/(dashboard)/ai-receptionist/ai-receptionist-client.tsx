@@ -57,13 +57,22 @@ export function AiReceptionistClient({
     setVoiceError(null);
     setSwitchingVoiceId(v.voice_id);
     startVoiceTransition(async () => {
-      const res = await useStandardVoice(v.voice_id, v.voice_name);
-      setSwitchingVoiceId(null);
-      if (res && "error" in res) {
-        setVoiceError(res.error);
-        return;
+      try {
+        const res = await useStandardVoice(v.voice_id, v.voice_name);
+        if (res && "error" in res) {
+          setVoiceError(res.error);
+          return;
+        }
+        router.refresh();
+      } catch {
+        // A network-level failure (dropped connection, aborted request) throws
+        // instead of returning {error}. Without this, the button would revert
+        // to "Use" with no message — the request looked like it did nothing,
+        // when it actually failed partway through.
+        setVoiceError("Couldn't reach the server. Check your connection and try again.");
+      } finally {
+        setSwitchingVoiceId(null);
       }
-      router.refresh();
     });
   }
 
