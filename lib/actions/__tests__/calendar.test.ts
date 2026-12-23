@@ -36,6 +36,11 @@ vi.mock("@/lib/automations", () => ({
 vi.mock("@/lib/customer-value", () => ({
   recomputeCustomerValueTier: vi.fn(),
 }));
+// calendar-connection-health.ts starts with `import "server-only"`, same
+// reasoning as the apiroc mock above.
+vi.mock("@/lib/calendar-connection-health", () => ({
+  markConnectionErrorIfExpired: vi.fn(),
+}));
 
 const STAFF_MEMBERSHIP = {
   businessId: "11111111-1111-1111-1111-111111111111",

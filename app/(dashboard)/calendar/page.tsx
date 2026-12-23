@@ -25,18 +25,21 @@ export default async function CalendarPage({
 
   let hasConnectedCalendar = false;
   let planId: Awaited<ReturnType<typeof getBusinessPlanId>> = "free";
+  let timezone = "UTC";
   if (membership) {
     const supabase = await createClient();
-    const [{ count }, resolvedPlanId] = await Promise.all([
+    const [{ count }, resolvedPlanId, { data: business }] = await Promise.all([
       supabase
         .from("calendar_connections")
         .select("id", { count: "exact", head: true })
         .eq("business_id", membership.businessId)
         .eq("status", "connected"),
       getBusinessPlanId(supabase, membership.businessId),
+      supabase.from("businesses").select("timezone").eq("id", membership.businessId).maybeSingle(),
     ]);
     hasConnectedCalendar = (count ?? 0) > 0;
     planId = resolvedPlanId;
+    timezone = business?.timezone ?? "UTC";
   }
 
   return (
@@ -64,6 +67,7 @@ export default async function CalendarPage({
       connectBaseUrl="/api/calendar/connect"
       planId={planId}
       businessName={membership?.businessName ?? ""}
+      timezone={timezone}
     />
   );
 }

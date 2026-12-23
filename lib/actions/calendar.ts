@@ -16,6 +16,7 @@ import { getPlan } from "@/lib/plans";
 import { isAutomationAllowedForPlan, getAutomation } from "@/lib/automations";
 import { recomputeCustomerValueTier } from "@/lib/customer-value";
 import { recordSmsConsent, buildConsentText } from "@/lib/sms-consent";
+import { markConnectionErrorIfExpired } from "@/lib/calendar-connection-health";
 
 export type ActionState = { error: string } | undefined;
 
@@ -64,6 +65,7 @@ export async function getWeekEvents(
     calendarId = primary.id;
   } catch (err) {
     console.error("[getWeekEvents] listCalendars failed:", err);
+    await markConnectionErrorIfExpired(supabase, connection.id, connection.apiroc_end_user_account_id);
     return { error: "Couldn't reach the calendar provider." };
   }
 
@@ -76,6 +78,7 @@ export async function getWeekEvents(
     });
   } catch (err) {
     console.error("[getWeekEvents] listEvents failed:", err);
+    await markConnectionErrorIfExpired(supabase, connection.id, connection.apiroc_end_user_account_id);
     return { error: "Couldn't load events from the calendar." };
   }
 

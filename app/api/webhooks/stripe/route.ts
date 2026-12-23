@@ -28,6 +28,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
+  // Stripe's delivery guarantee is at-least-once, not exactly-once — the
+  // same event.id can arrive twice even with no failure on our end. Claim
+  // it by inserting into the dedup ledger first; a unique-violation means
+  // this event was already processed (or is being processed right now by a
+  // concurrent delivery), so skip straight to acking rather than re-running
+  // handleEvent, whose branches aren't all safe to run twice (e.g.
+  // handlePaymentLinkCheckout creates a brand new account on every call).
+  const admin = createAdminClient();
+  const { error: claimError } = await admin
+    .from("stripe_webhook_events")
+    .insert({ id: event.id, type: event.type });
+  if (claimError) {
+    // A real duplicate — already processed (or being processed right now
+    // by a concurrent delivery). Any other failure (e.g. the ledger table
+    // itself briefly unreachable) fails open rather than silently dropping
+    // a real Stripe event the dedup check couldn't actually confirm.
+    if (claimError.code === "23505") {
+      return NextResponse.json({ received: true });
+    }
+    console.error("[webhooks/stripe] failed to claim event for dedup:", claimError);
+  }
+
   try {
     await handleEvent(event);
   } catch (err) {

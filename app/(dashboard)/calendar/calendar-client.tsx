@@ -57,9 +57,11 @@ function sameDay(a: Date, b: Date) {
 export function CalendarGrid({
   refreshKey,
   onSlotClick,
+  timezone,
 }: {
   refreshKey: number;
   onSlotClick?: (date: Date, hour: number) => void;
+  timezone: string;
 }) {
   const thisWeek = useMemo(() => startOfWeek(new Date()), []);
   const [weekStart, setWeekStart] = useState(thisWeek);
@@ -98,9 +100,7 @@ export function CalendarGrid({
     const rangeStart = new Date(weekStart);
     const rangeEnd = new Date(weekStart);
     rangeEnd.setDate(rangeEnd.getDate() + 7);
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-    getWeekEvents(rangeStart.toISOString(), rangeEnd.toISOString(), timeZone).then(
+    getWeekEvents(rangeStart.toISOString(), rangeEnd.toISOString(), timezone).then(
       (result) => {
         if (cancelled) return;
         setLoading(false);
@@ -116,7 +116,7 @@ export function CalendarGrid({
     return () => {
       cancelled = true;
     };
-  }, [weekStart, refreshKey, internalRefreshKey]);
+  }, [weekStart, refreshKey, internalRefreshKey, timezone]);
 
   async function handleMarkComplete(appointmentId: string) {
     setCompleting(true);

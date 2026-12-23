@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createEvent, listCalendars, listEvents, deleteEvent, updateEvent, type CreateEventInput } from "@/lib/apiroc";
 import { findOrCreateCustomer } from "@/lib/customers";
 import { clearPendingRunsForTrigger } from "@/lib/automations";
+import { markConnectionErrorIfExpired } from "@/lib/calendar-connection-health";
 
 export type ConfirmBookingInput = {
   businessId: string;
@@ -69,6 +70,7 @@ export async function confirmBooking(
     apirocCalendarId = primary.id;
   } catch (err) {
     console.error("[confirmBooking] listCalendars failed:", err);
+    await markConnectionErrorIfExpired(supabase, connection.id, connection.apiroc_end_user_account_id);
     return { error: "Couldn't reach the calendar provider. Try again." };
   }
 
@@ -84,6 +86,7 @@ export async function confirmBooking(
     event = await createEvent(connection.apiroc_end_user_account_id, apirocCalendarId, eventInput);
   } catch (err) {
     console.error("[confirmBooking] Apiroc createEvent failed:", err);
+    await markConnectionErrorIfExpired(supabase, connection.id, connection.apiroc_end_user_account_id);
     return { error: "Couldn't create the appointment on the calendar. Try again." };
   }
 
@@ -127,6 +130,20 @@ export async function confirmBooking(
 
   if (error || !data) {
     console.error("[confirmBooking] appointments insert failed:", error);
+    // 23P01 = exclusion_violation — appointments_no_overlapping_confirmed
+    // (migration 0018) caught a real double-booking that isSlotFree's
+    // check-then-act race let through. Unlike every other insert failure
+    // here, the calendar event we just created is actually wrong, not just
+    // unsynced — best-effort delete it rather than leave a duplicate on the
+    // business's real calendar for a slot that was never actually free.
+    if (error?.code === "23P01") {
+      try {
+        await deleteEvent(connection.apiroc_end_user_account_id, apirocCalendarId, event.id);
+      } catch (deleteErr) {
+        console.error("[confirmBooking] cleanup deleteEvent after overlap conflict failed:", deleteErr);
+      }
+      return { error: "That slot was just booked by someone else. Pick another time." };
+    }
     // The calendar event was already created — leave it rather than risk a
     // partial-rollback bug; surface the mismatch instead of hiding it.
     return {
@@ -172,7 +189,7 @@ export async function cancelAppointmentCore(
 ): Promise<AppointmentMutationResult> {
   const { data: appointment } = await supabase
     .from("appointments")
-    .select("id, business_id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .select("id, business_id, apiroc_event_id, apiroc_calendar_id, calendar_connections(id, apiroc_end_user_account_id)")
     .eq("id", appointmentId)
     .maybeSingle();
 
@@ -191,6 +208,7 @@ export async function cancelAppointmentCore(
       );
     } catch (err) {
       console.error("[cancelAppointmentCore] Apiroc deleteEvent failed:", err);
+      await markConnectionErrorIfExpired(supabase, connection.id, connection.apiroc_end_user_account_id);
       return { error: "Couldn't cancel the appointment on the calendar. Try again." };
     }
   }
@@ -216,7 +234,7 @@ export async function rescheduleAppointmentCore(
 ): Promise<AppointmentMutationResult> {
   const { data: appointment } = await supabase
     .from("appointments")
-    .select("id, business_id, apiroc_event_id, apiroc_calendar_id, calendar_connections(apiroc_end_user_account_id)")
+    .select("id, business_id, apiroc_event_id, apiroc_calendar_id, calendar_connections(id, apiroc_end_user_account_id)")
     .eq("id", appointmentId)
     .maybeSingle();
 
@@ -236,6 +254,7 @@ export async function rescheduleAppointmentCore(
     });
   } catch (err) {
     console.error("[rescheduleAppointmentCore] Apiroc updateEvent failed:", err);
+    await markConnectionErrorIfExpired(supabase, connection.id, connection.apiroc_end_user_account_id);
     return { error: "Couldn't move the appointment on the calendar. Try again." };
   }
 

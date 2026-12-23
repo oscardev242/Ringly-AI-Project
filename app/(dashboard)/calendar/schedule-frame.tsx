@@ -12,12 +12,14 @@ export function ScheduleFrame({
   connectBaseUrl,
   planId,
   businessName,
+  timezone,
 }: {
   title: ReactNode;
   initialHasConnectedCalendar: boolean;
   connectBaseUrl: string;
   planId: PlanId;
   businessName: string;
+  timezone: string;
 }) {
   const [isConnected, setIsConnected] = useState(initialHasConnectedCalendar);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -60,13 +62,14 @@ export function ScheduleFrame({
         />
       </section>
 
-      <CalendarGrid refreshKey={refreshKey} onSlotClick={isConnected ? openDialog : undefined} />
+      <CalendarGrid refreshKey={refreshKey} onSlotClick={isConnected ? openDialog : undefined} timezone={timezone} />
 
       <AddAppointmentDialog
         open={dialogOpen}
         defaultDate={dialogDate}
         defaultHour={dialogHour}
         businessName={businessName}
+        timezone={timezone}
         onClose={() => setDialogOpen(false)}
         onBooked={() => setRefreshKey((k) => k + 1)}
       />

@@ -27,6 +27,7 @@ export function AddAppointmentDialog({
   defaultDate,
   defaultHour,
   businessName,
+  timezone,
   onClose,
   onBooked,
 }: {
@@ -34,6 +35,7 @@ export function AddAppointmentDialog({
   defaultDate: Date;
   defaultHour: number;
   businessName: string;
+  timezone: string;
   onClose: () => void;
   onBooked: () => void;
 }) {
@@ -104,7 +106,7 @@ export function AddAppointmentDialog({
       notes: reason || undefined,
       startsAt: start.toISOString(),
       endsAt: end.toISOString(),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timeZone: timezone,
       smsConsentTransactional: smsTransactional,
       smsConsentMarketing: smsMarketing,
     });
