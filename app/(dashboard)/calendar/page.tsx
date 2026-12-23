@@ -63,6 +63,7 @@ export default async function CalendarPage({
       initialHasConnectedCalendar={hasConnectedCalendar}
       connectBaseUrl="/api/calendar/connect"
       planId={planId}
+      businessName={membership?.businessName ?? ""}
     />
   );
 }

@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/current-business", () => ({ getCurrentMembership: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+// lib/sms-consent.ts starts with `import "server-only"`, which throws
+// outside Next.js's own bundler — must stay mocked here too.
+vi.mock("@/lib/sms-consent", () => ({
+  recordSmsConsent: vi.fn().mockResolvedValue({ id: "consent-1" }),
+  buildConsentText: vi.fn().mockReturnValue("consent text"),
+}));
 
 type MockResult = { data?: unknown; error?: unknown; count?: number };
 

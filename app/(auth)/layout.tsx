@@ -13,5 +13,13 @@ export function RinglyMark() {
 }
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <div className="ringly-auth">{children}</div>;
+  return (
+    <div className="ringly-auth">
+      {children}
+      <footer className="legal-footer">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+      </footer>
+    </div>
+  );
 }

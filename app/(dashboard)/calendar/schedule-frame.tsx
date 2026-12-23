@@ -11,11 +11,13 @@ export function ScheduleFrame({
   initialHasConnectedCalendar,
   connectBaseUrl,
   planId,
+  businessName,
 }: {
   title: ReactNode;
   initialHasConnectedCalendar: boolean;
   connectBaseUrl: string;
   planId: PlanId;
+  businessName: string;
 }) {
   const [isConnected, setIsConnected] = useState(initialHasConnectedCalendar);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -64,6 +66,7 @@ export function ScheduleFrame({
         open={dialogOpen}
         defaultDate={dialogDate}
         defaultHour={dialogHour}
+        businessName={businessName}
         onClose={() => setDialogOpen(false)}
         onBooked={() => setRefreshKey((k) => k + 1)}
       />

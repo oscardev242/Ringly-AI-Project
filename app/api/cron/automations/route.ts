@@ -14,6 +14,7 @@ import {
   smsStatusCallbackUrl,
   type AutomationType,
 } from "@/lib/automations";
+import { hasActiveConsent } from "@/lib/sms-consent";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = SupabaseClient<any>;
@@ -79,6 +80,10 @@ async function runSmsFollowUps(supabase: DB) {
       await updateAutomationRun(supabase, run.id, { status: "failed", error: "no_phone_number" });
       continue;
     }
+    if (!(await hasActiveConsent(supabase, { businessId: run.business_id, phone: call.from_number, consentType: "transactional" }))) {
+      await updateAutomationRun(supabase, run.id, { status: "skipped", outcome: "no_consent" });
+      continue;
+    }
     const { data: business } = await supabase.from("businesses").select("name").eq("id", run.business_id).maybeSingle();
     const message = renderTemplate(automation.config.template, { business_name: business?.name ?? "us" });
     try {
@@ -126,6 +131,10 @@ async function runJobReminders(supabase: DB) {
 
         if (await customerOptedOut(supabase, appt.customer_id)) {
           await updateAutomationRun(supabase, reserved.id, { status: "skipped", outcome: "opted_out" });
+          continue;
+        }
+        if (!(await hasActiveConsent(supabase, { businessId, phone: appt.customer_phone, consentType: "transactional" }))) {
+          await updateAutomationRun(supabase, reserved.id, { status: "skipped", outcome: "no_consent" });
           continue;
         }
         const from = await connectedNumberFor(supabase, businessId);
@@ -194,6 +203,10 @@ async function runPostServiceFollowUps(supabase: DB) {
 
       if (await customerOptedOut(supabase, appt.customer_id)) {
         await updateAutomationRun(supabase, reserved.id, { status: "skipped", outcome: "opted_out" });
+        continue;
+      }
+      if (!(await hasActiveConsent(supabase, { businessId, phone: appt.customer_phone, consentType: "transactional" }))) {
+        await updateAutomationRun(supabase, reserved.id, { status: "skipped", outcome: "no_consent" });
         continue;
       }
       const from = await connectedNumberFor(supabase, businessId);

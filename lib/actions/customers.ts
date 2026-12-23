@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
+import { recordSmsConsent, buildConsentText } from "@/lib/sms-consent";
 
 export type ActionState = { error: string } | { success: true } | undefined;
 
@@ -282,10 +283,45 @@ export type CustomerInput = {
   email?: string;
   status: "lead" | "active" | "past";
   notes?: string;
+  // Both default to (and must start as) unchecked in every form — never
+  // pass true here because a phone number was merely supplied. Each is
+  // recorded as its own, independent consent grant (see lib/sms-consent.ts)
+  // only when explicitly checked.
+  smsConsentTransactional?: boolean;
+  smsConsentMarketing?: boolean;
 };
 
 function requireStaffOrOwner(role: string | undefined) {
   return role === "owner" || role === "staff";
+}
+
+async function recordConsentFromForm(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  opts: { businessId: string; businessName: string; customerId: string; phone: string | null; input: CustomerInput },
+) {
+  if (!opts.phone) return;
+  if (opts.input.smsConsentTransactional) {
+    const result = await recordSmsConsent(supabase, {
+      businessId: opts.businessId,
+      customerId: opts.customerId,
+      phone: opts.phone,
+      consentType: "transactional",
+      consentText: buildConsentText(opts.businessName, "transactional"),
+      source: "staff_customer_form",
+    });
+    if ("error" in result) console.error("[recordConsentFromForm] transactional failed:", result.error);
+  }
+  if (opts.input.smsConsentMarketing) {
+    const result = await recordSmsConsent(supabase, {
+      businessId: opts.businessId,
+      customerId: opts.customerId,
+      phone: opts.phone,
+      consentType: "marketing",
+      consentText: buildConsentText(opts.businessName, "marketing"),
+      source: "staff_customer_form",
+    });
+    if ("error" in result) console.error("[recordConsentFromForm] marketing failed:", result.error);
+  }
 }
 
 export async function createCustomer(input: CustomerInput): Promise<ActionState> {
@@ -297,14 +333,19 @@ export async function createCustomer(input: CustomerInput): Promise<ActionState>
   if (!input.name.trim()) return { error: "Enter a name." };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("customers").insert({
-    business_id: membership.businessId,
-    name: input.name.trim(),
-    phone: input.phone?.trim() || null,
-    email: input.email?.trim() || null,
-    status: input.status,
-    notes: input.notes?.trim() || null,
-  });
+  const phone = input.phone?.trim() || null;
+  const { data, error } = await supabase
+    .from("customers")
+    .insert({
+      business_id: membership.businessId,
+      name: input.name.trim(),
+      phone,
+      email: input.email?.trim() || null,
+      status: input.status,
+      notes: input.notes?.trim() || null,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("[createCustomer] insert failed:", error);
@@ -312,6 +353,16 @@ export async function createCustomer(input: CustomerInput): Promise<ActionState>
       return { error: "A customer with this phone number already exists." };
     }
     return { error: "Couldn't add this customer. Try again." };
+  }
+
+  if (data) {
+    await recordConsentFromForm(supabase, {
+      businessId: membership.businessId,
+      businessName: membership.businessName,
+      customerId: data.id,
+      phone,
+      input,
+    });
   }
 
   revalidatePath("/customers");
@@ -330,11 +381,12 @@ export async function updateCustomer(
   if (!input.name.trim()) return { error: "Enter a name." };
 
   const supabase = await createClient();
+  const phone = input.phone?.trim() || null;
   const { error } = await supabase
     .from("customers")
     .update({
       name: input.name.trim(),
-      phone: input.phone?.trim() || null,
+      phone,
       email: input.email?.trim() || null,
       status: input.status,
       notes: input.notes?.trim() || null,
@@ -350,6 +402,14 @@ export async function updateCustomer(
     }
     return { error: "Couldn't save those changes. Try again." };
   }
+
+  await recordConsentFromForm(supabase, {
+    businessId: membership.businessId,
+    businessName: membership.businessName,
+    customerId,
+    phone,
+    input,
+  });
 
   revalidatePath("/customers");
   return { success: true };

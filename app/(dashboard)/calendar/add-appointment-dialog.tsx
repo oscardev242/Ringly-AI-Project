@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { bookAppointment } from "@/lib/actions/calendar";
 import { GRID_START_HOUR, GRID_END_HOUR } from "./calendar-client";
+import { SmsConsentFields } from "@/components/sms-consent-fields";
 
 function toDateInputValue(d: Date) {
   const yyyy = d.getFullYear();
@@ -25,24 +26,32 @@ export function AddAppointmentDialog({
   open,
   defaultDate,
   defaultHour,
+  businessName,
   onClose,
   onBooked,
 }: {
   open: boolean;
   defaultDate: Date;
   defaultHour: number;
+  businessName: string;
   onClose: () => void;
   onBooked: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [smsTransactional, setSmsTransactional] = useState(false);
+  const [smsMarketing, setSmsMarketing] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       setError(null);
+      setPhone("");
+      setSmsTransactional(false);
+      setSmsMarketing(false);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -56,6 +65,8 @@ export function AddAppointmentDialog({
     const form = new FormData(e.currentTarget);
     const name = String(form.get("name") || "").trim();
     const reason = String(form.get("reason") || "").trim();
+    const customerPhone = String(form.get("phone") || "").trim();
+    const customerEmail = String(form.get("email") || "").trim();
     const dateStr = String(form.get("date") || "");
     const timeStr = String(form.get("start") || "");
 
@@ -88,10 +99,14 @@ export function AddAppointmentDialog({
     setSubmitting(true);
     const result = await bookAppointment({
       customerName: name,
+      customerPhone: customerPhone || undefined,
+      customerEmail: customerEmail || undefined,
       notes: reason || undefined,
       startsAt: start.toISOString(),
       endsAt: end.toISOString(),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      smsConsentTransactional: smsTransactional,
+      smsConsentMarketing: smsMarketing,
     });
     setSubmitting(false);
 
@@ -119,6 +134,33 @@ export function AddAppointmentDialog({
           <span>Reason</span>
           <input name="reason" type="text" placeholder="Check-up" />
         </label>
+        <div className="g2" style={{ marginTop: 10 }}>
+          <label className="field">
+            <span>Phone (optional)</span>
+            <input
+              name="phone"
+              type="tel"
+              placeholder="+15551234567"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Email (optional)</span>
+            <input name="email" type="email" />
+          </label>
+        </div>
+        {phone.trim() && (
+          <div style={{ marginTop: 14 }}>
+            <SmsConsentFields
+              businessName={businessName}
+              transactional={smsTransactional}
+              marketing={smsMarketing}
+              onChangeTransactional={setSmsTransactional}
+              onChangeMarketing={setSmsMarketing}
+            />
+          </div>
+        )}
         <div className="g2" style={{ marginTop: 18 }}>
           <label className="field">
             <span>Day</span>

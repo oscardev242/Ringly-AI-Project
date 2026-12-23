@@ -14,6 +14,8 @@ import {
   type CustomerBookingRow,
   type CustomerInput,
 } from "@/lib/actions/customers";
+import { getCustomerConsent, type CustomerConsentSummary } from "@/lib/actions/consent";
+import { SmsConsentFields } from "@/components/sms-consent-fields";
 
 const STATUS_LABELS: Record<string, string> = {
   lead: "Lead",
@@ -57,15 +59,25 @@ function formatDate(iso: string | null): string {
 }
 
 function emptyInput(): CustomerInput {
-  return { name: "", phone: "", email: "", status: "lead", notes: "" };
+  return {
+    name: "",
+    phone: "",
+    email: "",
+    status: "lead",
+    notes: "",
+    smsConsentTransactional: false,
+    smsConsentMarketing: false,
+  };
 }
 
 export function CustomersClient({
   initialCustomers,
   canManage,
+  businessName,
 }: {
   initialCustomers: CustomerRow[];
   canManage: boolean;
+  businessName: string;
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
@@ -84,6 +96,8 @@ export function CustomersClient({
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailBookings, setDetailBookings] = useState<CustomerBookingRow[] | null>(null);
   const [detailBookingsError, setDetailBookingsError] = useState<string | null>(null);
+  const [detailConsent, setDetailConsent] = useState<CustomerConsentSummary | null>(null);
+  const [formConsent, setFormConsent] = useState<CustomerConsentSummary | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -111,6 +125,7 @@ export function CustomersClient({
     setEditing(null);
     setForm(emptyInput());
     setFormError(null);
+    setFormConsent(null);
     setDialogOpen(true);
   }
 
@@ -122,8 +137,15 @@ export function CustomersClient({
       email: c.email ?? "",
       status: c.status,
       notes: c.notes ?? "",
+      smsConsentTransactional: false,
+      smsConsentMarketing: false,
     });
     setFormError(null);
+    setFormConsent(null);
+    startTransition(async () => {
+      const result = await getCustomerConsent(c.id);
+      if (!("error" in result)) setFormConsent(result);
+    });
     setDialogOpen(true);
   }
 
@@ -178,8 +200,13 @@ export function CustomersClient({
     setDetailError(null);
     setDetailBookings(null);
     setDetailBookingsError(null);
+    setDetailConsent(null);
     startTransition(async () => {
-      const [calls, bookings] = await Promise.all([getCustomerCallHistory(id), getCustomerBookings(id)]);
+      const [calls, bookings, consent] = await Promise.all([
+        getCustomerCallHistory(id),
+        getCustomerBookings(id),
+        getCustomerConsent(id),
+      ]);
       if ("error" in calls) {
         setDetailError(calls.error);
       } else {
@@ -190,6 +217,7 @@ export function CustomersClient({
       } else {
         setDetailBookings(bookings);
       }
+      if (!("error" in consent)) setDetailConsent(consent);
     });
   }
 
@@ -332,6 +360,49 @@ export function CustomersClient({
             </label>
           )}
 
+          <h3 style={{ marginTop: 18 }}>SMS consent</h3>
+          {!detailConsent && <p className="empty">Loading…</p>}
+          {detailConsent && (
+            <>
+              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                <span className={detailConsent.transactional ? "chip ok" : "chip off"}>
+                  Transactional: {detailConsent.transactional ? "Consented" : "Not consented"}
+                </span>
+                <span className={detailConsent.marketing ? "chip ok" : "chip off"}>
+                  Marketing: {detailConsent.marketing ? "Consented" : "Not consented"}
+                </span>
+                {detailConsent.smsOptOut && <span className="chip off">Opted out (STOP)</span>}
+              </div>
+              {detailConsent.history.length > 0 && (
+                <div className="scroll" style={{ marginTop: 10 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>When</th>
+                        <th>Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detailConsent.history.map((h) => (
+                        <tr key={h.id}>
+                          <td>{h.consentType}</td>
+                          <td>
+                            {h.status === "granted" ? "Granted" : `Revoked${h.revokedReason ? ` (${h.revokedReason})` : ""}`}
+                          </td>
+                          <td>{formatDate(h.status === "granted" ? h.consentGivenAt : h.revokedAt)}</td>
+                          <td>{h.consentSource}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {detailConsent.history.length === 0 && <p className="empty">No SMS consent recorded yet.</p>}
+            </>
+          )}
+
           <h3 style={{ marginTop: 18 }}>Bookings</h3>
           {detailBookingsError && (
             <p className="err" role="alert">
@@ -456,6 +527,22 @@ export function CustomersClient({
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
             />
           </label>
+          {form.phone?.trim() && (
+            <div style={{ marginTop: 14 }}>
+              <SmsConsentFields
+                businessName={businessName}
+                transactional={form.smsConsentTransactional ?? false}
+                marketing={form.smsConsentMarketing ?? false}
+                onChangeTransactional={(checked) => setForm((f) => ({ ...f, smsConsentTransactional: checked }))}
+                onChangeMarketing={(checked) => setForm((f) => ({ ...f, smsConsentMarketing: checked }))}
+                alreadyGranted={
+                  formConsent
+                    ? { transactional: !!formConsent.transactional, marketing: !!formConsent.marketing }
+                    : undefined
+                }
+              />
+            </div>
+          )}
           {formError && (
             <p className="err" role="alert">
               {formError}

@@ -101,7 +101,7 @@ describe("confirmBooking", () => {
       bookedBy: "ringly",
     });
 
-    expect(res).toEqual({ appointmentId: "appt-1" });
+    expect(res).toEqual({ appointmentId: "appt-1", customerId: "cust-1" });
     // calendar_connections, appointments, notifications
     expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(3);
   });
@@ -134,7 +134,7 @@ describe("confirmBooking", () => {
       bookedBy: "staff",
     });
 
-    expect(res).toEqual({ appointmentId: "appt-2" });
+    expect(res).toEqual({ appointmentId: "appt-2", customerId: "cust-1" });
     // Only calendar_connections + appointments — no notification insert.
     expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(2);
   });

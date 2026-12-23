@@ -9,6 +9,7 @@ import {
   renderTemplate,
   smsStatusCallbackUrl,
 } from "@/lib/automations";
+import { revokeAllConsent, restoreTransactionalConsentFromStart, hasActiveConsent } from "@/lib/sms-consent";
 
 function twiml(message?: string) {
   const body = message
@@ -25,6 +26,7 @@ function twiml(message?: string) {
 // reminders — see the "C" shorthand used there instead).
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
 const START_WORDS = new Set(["START", "UNSTOP"]);
+const HELP_WORDS = new Set(["HELP", "INFO"]);
 
 // Twilio's inbound-SMS webhook — the other half of the SMS automations
 // (A: follow-up, B: job reminders, C: post-service follow-up all send a
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
 
   const { data: business } = await supabase
     .from("businesses")
-    .select("name")
+    .select("name, phone")
     .eq("id", phoneConnection.business_id)
     .maybeSingle();
   const businessName = business?.name ?? "the business";
@@ -74,19 +76,40 @@ export async function POST(request: Request) {
     .eq("phone", from)
     .maybeSingle();
 
-  // STOP/START always win, even over a pending automation reply — this is
-  // a compliance requirement, not just a convenience.
+  // STOP/START/HELP always win, even over a pending automation reply — this
+  // is a compliance requirement, not just a convenience. Revoking/restoring
+  // sms_consents (not just the customers.sms_opt_out flag) here is what
+  // keeps the consent audit trail accurate — see lib/sms-consent.ts.
   if (STOP_WORDS.has(upper)) {
     if (customer) {
       await supabase.from("customers").update({ sms_opt_out: true }).eq("id", customer.id);
     }
+    await revokeAllConsent(supabase, {
+      businessId: phoneConnection.business_id,
+      phone: from,
+      reason: `Customer replied ${upper}`,
+    });
     return twiml(`You've been unsubscribed from texts from ${businessName}. Reply START to resubscribe.`);
   }
   if (START_WORDS.has(upper)) {
     if (customer) {
       await supabase.from("customers").update({ sms_opt_out: false }).eq("id", customer.id);
     }
-    return twiml(`You're resubscribed to texts from ${businessName}.`);
+    await restoreTransactionalConsentFromStart(supabase, {
+      businessId: phoneConnection.business_id,
+      phone: from,
+      customerId: customer?.id ?? null,
+      businessName,
+    });
+    return twiml(
+      `${businessName}: You're opted in to appointment and service texts. Msg frequency varies, msg&data rates may apply. Reply STOP to cancel, HELP for help.`,
+    );
+  }
+  if (HELP_WORDS.has(upper)) {
+    const contact = business?.phone ? ` Call ${business.phone} for help.` : "";
+    return twiml(
+      `${businessName}: msg&data rates may apply, msg frequency varies. Reply STOP to unsubscribe.${contact}`,
+    );
   }
 
   if (!customer) return twiml();
@@ -154,7 +177,11 @@ export async function POST(request: Request) {
           customerId: customer.id,
           status: "sent",
         });
-        if (!logResult.duplicate) {
+        if (!logResult.duplicate && (await hasActiveConsent(supabase, {
+          businessId: phoneConnection.business_id,
+          phone: from,
+          consentType: "transactional",
+        }))) {
           try {
             const sent = await sendSms({
               from: to,

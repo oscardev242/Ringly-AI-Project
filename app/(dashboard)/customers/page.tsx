@@ -28,6 +28,7 @@ export default async function CustomersPage() {
       <CustomersClient
         initialCustomers={customers}
         canManage={membership?.role === "owner" || membership?.role === "staff"}
+        businessName={membership?.businessName ?? ""}
       />
 
       <div className="top" style={{ marginTop: 28 }}>

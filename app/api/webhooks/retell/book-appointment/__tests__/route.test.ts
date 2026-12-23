@@ -194,7 +194,7 @@ describe("POST /api/webhooks/retell/book-appointment", () => {
       { id: "cal-1", name: "Primary", isPrimary: true, readOnly: false, timeZone: "UTC" },
     ]);
     mocks.isSlotFree.mockResolvedValue(true);
-    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-1" });
+    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-1", customerId: null });
 
     const { POST } = await import("@/app/api/webhooks/retell/book-appointment/route");
     const res = await POST(postRequest({ call: CALL, args: VALID_ARGS }));
@@ -245,7 +245,7 @@ describe("POST /api/webhooks/retell/book-appointment", () => {
       { id: "cal-1", name: "Primary", isPrimary: true, readOnly: false, timeZone: "UTC" },
     ]);
     mocks.isSlotFree.mockResolvedValue(true);
-    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-2" });
+    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-2", customerId: null });
 
     const { POST } = await import("@/app/api/webhooks/retell/book-appointment/route");
     await POST(postRequest({ call: CALL, args: { ...VALID_ARGS, customer_phone: undefined } }));

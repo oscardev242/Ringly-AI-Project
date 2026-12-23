@@ -85,6 +85,26 @@ function TollFreeVerificationPanel({ phoneConnectionId }: { phoneConnectionId: s
           <p className="sub" style={{ marginBottom: 8 }}>
             Submitted directly to Twilio — no Tax ID needed, just your genuine business details.
           </p>
+          <div className="card soft" style={{ padding: 10, marginBottom: 10, fontSize: 13 }}>
+            <p className="sub" style={{ marginBottom: 6 }}>
+              Genuine evidence of your opt-in process — copy these into Twilio&apos;s own evidence fields if asked:
+            </p>
+            <div>
+              <strong>Public opt-in/consent form:</strong> {view.evidence.consentFormUrl}
+            </div>
+            <div>
+              <strong>Privacy Policy:</strong> {view.evidence.privacyPolicyUrl}
+            </div>
+            <div>
+              <strong>Terms &amp; Conditions:</strong> {view.evidence.termsUrl}
+            </div>
+            {view.evidence.consentWordingSnapshot && (
+              <div style={{ marginTop: 6 }}>
+                <strong>Consent wording shown to customers:</strong>
+                <div className="sub">{view.evidence.consentWordingSnapshot}</div>
+              </div>
+            )}
+          </div>
           <div className="rows" style={{ gap: 6 }}>
             <input placeholder="Legal business name" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
             <input placeholder="Street address" value={form.businessStreetAddress} onChange={(e) => setForm({ ...form, businessStreetAddress: e.target.value })} />

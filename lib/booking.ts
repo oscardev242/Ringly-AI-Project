@@ -24,7 +24,9 @@ export type ConfirmBookingInput = {
   bookedBy: "ringly" | "staff";
 };
 
-export type ConfirmBookingResult = { appointmentId: string } | { error: string };
+export type ConfirmBookingResult =
+  | { appointmentId: string; customerId: string | null }
+  | { error: string };
 
 // The one place that actually confirms a booking: creates the calendar
 // event via Apiroc, saves the appointments row, and (for an AI-confirmed
@@ -150,7 +152,10 @@ export async function confirmBooking(
     }
   }
 
-  return { appointmentId: data.id };
+  return {
+    appointmentId: data.id,
+    customerId: "customerId" in customerResult ? customerResult.customerId : null,
+  };
 }
 
 export type AppointmentMutationResult = { ok: true } | { error: string };

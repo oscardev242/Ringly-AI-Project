@@ -653,6 +653,8 @@ export default function Home() {
             <a href="#dashboard">Dashboard</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">Questions</a>
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/terms">Terms &amp; Conditions</a>
           </nav>
         </div>
       </footer>

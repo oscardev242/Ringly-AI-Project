@@ -15,6 +15,7 @@ import { hasReachedCalendarLimit, getBusinessPlanId } from "@/lib/plan-limits";
 import { getPlan } from "@/lib/plans";
 import { isAutomationAllowedForPlan, getAutomation } from "@/lib/automations";
 import { recomputeCustomerValueTier } from "@/lib/customer-value";
+import { recordSmsConsent, buildConsentText } from "@/lib/sms-consent";
 
 export type ActionState = { error: string } | undefined;
 
@@ -285,6 +286,11 @@ export type BookAppointmentInput = {
   // "ringly" here and gets a booking summary + notification for free (see
   // below) with no further changes needed on this end.
   bookedBy?: "ringly" | "staff";
+  // Both default to (and must start as) unchecked in the dialog — never
+  // inferred from the customer having supplied a phone number here. See
+  // lib/sms-consent.ts.
+  smsConsentTransactional?: boolean;
+  smsConsentMarketing?: boolean;
 };
 
 export async function bookAppointment(
@@ -310,9 +316,35 @@ export async function bookAppointment(
 
   if ("error" in result) return result;
 
+  const phone = input.customerPhone?.trim();
+  if (phone && result.customerId) {
+    if (input.smsConsentTransactional) {
+      const r = await recordSmsConsent(supabase, {
+        businessId: membership.businessId,
+        customerId: result.customerId,
+        phone,
+        consentType: "transactional",
+        consentText: buildConsentText(membership.businessName, "transactional"),
+        source: "staff_booking_form",
+      });
+      if ("error" in r) console.error("[bookAppointment] transactional consent failed:", r.error);
+    }
+    if (input.smsConsentMarketing) {
+      const r = await recordSmsConsent(supabase, {
+        businessId: membership.businessId,
+        customerId: result.customerId,
+        phone,
+        consentType: "marketing",
+        consentText: buildConsentText(membership.businessName, "marketing"),
+        source: "staff_booking_form",
+      });
+      if ("error" in r) console.error("[bookAppointment] marketing consent failed:", r.error);
+    }
+  }
+
   revalidatePath("/calendar");
   revalidatePath("/notifications");
-  return result;
+  return { appointmentId: result.appointmentId };
 }
 
 export async function cancelAppointment(appointmentId: string): Promise<ActionState> {

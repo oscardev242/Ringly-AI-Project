@@ -20,6 +20,26 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   min-height: 100vh;
+  position: relative;
+}
+.ringly-auth .legal-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 0 20px;
+  font-size: 13px;
+  pointer-events: none;
+}
+.ringly-auth .legal-footer a {
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: underline;
+  pointer-events: auto;
 }
 .ringly-auth h1,
 .ringly-auth h2,

@@ -4,6 +4,12 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/current-business", () => ({ getCurrentMembership: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/booking", () => ({ confirmBooking: vi.fn() }));
+// lib/sms-consent.ts starts with `import "server-only"`, same reasoning as
+// the apiroc mock below.
+vi.mock("@/lib/sms-consent", () => ({
+  recordSmsConsent: vi.fn().mockResolvedValue({ id: "consent-1" }),
+  buildConsentText: vi.fn().mockReturnValue("consent text"),
+}));
 // calendar.ts still imports other apiroc functions directly (getWeekEvents,
 // connectAppleCalendar, etc.) — apiroc.ts starts with `import "server-only"`,
 // which throws outside Next.js's own bundler, so it must stay mocked here
@@ -74,7 +80,7 @@ describe("bookAppointment", () => {
     const mocks = await setup();
     mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
     mocks.createClient.mockResolvedValue({} as never);
-    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-1" });
+    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-1", customerId: null });
 
     const { bookAppointment } = await import("@/lib/actions/calendar");
     const res = await bookAppointment({
@@ -94,7 +100,7 @@ describe("bookAppointment", () => {
     const mocks = await setup();
     mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
     mocks.createClient.mockResolvedValue({} as never);
-    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-2" });
+    mocks.confirmBooking.mockResolvedValue({ appointmentId: "appt-2", customerId: null });
 
     const { bookAppointment } = await import("@/lib/actions/calendar");
     await bookAppointment({

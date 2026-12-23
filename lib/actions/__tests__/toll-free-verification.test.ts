@@ -11,6 +11,11 @@ vi.mock("@/lib/twilio", () => ({
   submitTollFreeVerification: vi.fn(),
   getTollFreeVerificationStatus: vi.fn(),
 }));
+// lib/sms-consent.ts starts with `import "server-only"`, which throws
+// outside Next.js's own bundler — must stay mocked here too.
+vi.mock("@/lib/sms-consent", () => ({
+  buildConsentText: vi.fn().mockReturnValue("consent text"),
+}));
 
 type MockResult = { data?: unknown; error?: unknown };
 

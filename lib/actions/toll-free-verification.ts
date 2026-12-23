@@ -4,6 +4,25 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { submitTollFreeVerification, getTollFreeVerificationStatus } from "@/lib/twilio";
+import { buildConsentText } from "@/lib/sms-consent";
+
+function appUrl(): string {
+  return process.env.NEXT_PUBLIC_APP_URL ?? "";
+}
+
+// Real, non-fabricated evidence to copy into Twilio's own toll-free
+// verification form: our actual public Privacy/Terms URLs, the public page
+// showing the real consent form and wording (app/sms-consent/page.tsx —
+// the live SmsConsentFields component, not a mockup), and a snapshot of
+// the transactional consent text itself.
+function getConsentEvidence(businessName: string) {
+  return {
+    privacyPolicyUrl: `${appUrl()}/privacy`,
+    termsUrl: `${appUrl()}/terms`,
+    consentFormUrl: `${appUrl()}/sms-consent?business=${encodeURIComponent(businessName)}`,
+    consentWordingSnapshot: buildConsentText(businessName, "transactional"),
+  };
+}
 
 type ActionState = { error: string } | undefined;
 
@@ -11,6 +30,12 @@ export type TollFreeVerificationView = {
   status: "not_submitted" | "pending" | "approved" | "rejected" | "action_required";
   rejectionReason: string | null;
   submittedAt: string | null;
+  evidence: {
+    privacyPolicyUrl: string;
+    termsUrl: string;
+    consentFormUrl: string;
+    consentWordingSnapshot: string | null;
+  };
 };
 
 // Reads this number's verification row, and — if it's still pending — does
@@ -23,17 +48,30 @@ export async function getVerificationStatus(
   const membership = await getCurrentMembership();
   if (!membership) return { error: "Not signed in." };
 
+  const evidence = getConsentEvidence(membership.businessName);
+
   const supabase = await createClient();
   const { data: row } = await supabase
     .from("toll_free_verifications")
-    .select("status, rejection_reason, submitted_at, twilio_verification_sid")
+    .select(
+      "status, rejection_reason, submitted_at, twilio_verification_sid, privacy_policy_url, terms_url, consent_wording_snapshot",
+    )
     .eq("phone_connection_id", phoneConnectionId)
     .eq("business_id", membership.businessId)
     .maybeSingle();
 
   if (!row) {
-    return { status: "not_submitted", rejectionReason: null, submittedAt: null };
+    return { status: "not_submitted", rejectionReason: null, submittedAt: null, evidence };
   }
+
+  const rowEvidence = {
+    privacyPolicyUrl: row.privacy_policy_url ?? evidence.privacyPolicyUrl,
+    termsUrl: row.terms_url ?? evidence.termsUrl,
+    // Not stored on the row — it's a live link, not a frozen audit value
+    // like the wording snapshot below, so always reflect the current URL.
+    consentFormUrl: evidence.consentFormUrl,
+    consentWordingSnapshot: row.consent_wording_snapshot ?? evidence.consentWordingSnapshot,
+  };
 
   if (row.status === "pending" && row.twilio_verification_sid) {
     try {
@@ -48,6 +86,7 @@ export async function getVerificationStatus(
           status: live.status,
           rejectionReason: live.rejectionReason,
           submittedAt: row.submitted_at,
+          evidence: rowEvidence,
         };
       }
     } catch (err) {
@@ -60,6 +99,7 @@ export async function getVerificationStatus(
     status: row.status as TollFreeVerificationView["status"],
     rejectionReason: row.rejection_reason,
     submittedAt: row.submitted_at,
+    evidence: rowEvidence,
   };
 }
 
@@ -165,6 +205,14 @@ export async function submitVerification(
     notification_email: input.contactEmail,
     submitted_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+    ...(() => {
+      const evidence = getConsentEvidence(input.businessName);
+      return {
+        privacy_policy_url: evidence.privacyPolicyUrl,
+        terms_url: evidence.termsUrl,
+        consent_wording_snapshot: evidence.consentWordingSnapshot,
+      };
+    })(),
   };
 
   const { error } = existing
