@@ -46,6 +46,10 @@ export async function POST(request: Request) {
   const toNumber = params.To;
   const fromNumber = params.From;
   const callSid = params.CallSid;
+  // Only present when Twilio is calling this same URL back as the <Dial
+  // action> callback below — i.e. this is the second hit for this call,
+  // reporting how ringing the business's own phone went.
+  const dialCallStatus = params.DialCallStatus;
 
   const supabase = createAdminClient();
 
@@ -94,6 +98,30 @@ export async function POST(request: Request) {
     return sayAndHangup("Sorry, the AI receptionist isn't connected yet. Goodbye.");
   }
 
+  const { data: business } = await supabase
+    .from("businesses")
+    .select("timezone, phone")
+    .eq("id", phoneConnection.business_id)
+    .maybeSingle();
+  const timeZone = business?.timezone || "UTC";
+
+  // Ring the business's own phone first, before the AI gets involved —
+  // only on the call's first hit (dialCallStatus is only set once Twilio
+  // calls this same URL back to report how that dial went, below). A
+  // business with no phone saved skips straight to the AI, unchanged from
+  // before this existed.
+  if (business?.phone && dialCallStatus === undefined) {
+    return twiml(
+      `<Response><Dial timeout="20" action="${fullUrl}" method="POST" callerId="${fromNumber}"><Number>${business.phone}</Number></Dial></Response>`,
+    );
+  }
+
+  // The business answered directly — the call already happened and ended
+  // on that leg, nothing left for the AI to do.
+  if (dialCallStatus === "completed") {
+    return twiml("<Response><Hangup/></Response>");
+  }
+
   // Free's 20-calls-a-month cap is enforced here, not just shown on the
   // billing page — this is the one place a real inbound call actually gets
   // connected to the AI receptionist.
@@ -102,13 +130,6 @@ export async function POST(request: Request) {
       "Sorry, this business has reached its call limit for this month on the Free plan. Please try again next month or contact them directly. Goodbye.",
     );
   }
-
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("timezone")
-    .eq("id", phoneConnection.business_id)
-    .maybeSingle();
-  const timeZone = business?.timezone || "UTC";
 
   // Every caller is a Customer Base entry, same promise the Customers page
   // already makes ("they'll show up here the first time Ringly takes a
