@@ -80,7 +80,7 @@ describe("POST /api/webhooks/twilio/voice", () => {
     const body = await res.text();
 
     expect(mocks.registerPhoneCall).toHaveBeenCalledTimes(1);
-    expect(body).toContain("<Dial><Sip>sip:retell-call-1@sip.retellai.com</Sip></Dial>");
+    expect(body).toContain('<Pause length="30"/><Dial><Sip>sip:retell-call-1@sip.retellai.com</Sip></Dial>');
   });
 
   it("rings the business's own phone first when one is saved, without touching the AI", async () => {
@@ -141,6 +141,9 @@ describe("POST /api/webhooks/twilio/voice", () => {
     const body = await res.text();
 
     expect(mocks.registerPhoneCall).toHaveBeenCalledTimes(1);
+    // No extra ring pause here — the business's own phone already rang for
+    // real above, so the caller shouldn't wait through a second fake ring.
+    expect(body).not.toContain("<Pause");
     expect(body).toContain("<Dial><Sip>sip:retell-call-1@sip.retellai.com</Sip></Dial>");
   });
 });

@@ -229,5 +229,14 @@ export async function POST(request: Request) {
     // to reach the receptionist.
   }
 
-  return twiml(`<Response><Dial><Sip>sip:${registered.call_id}@sip.retellai.com</Sip></Dial></Response>`);
+  // A <Pause> as the very first verb delays Twilio picking up the call by
+  // that many seconds (docs.twilio.com/docs/voice/twiml/pause) — the caller
+  // hears normal ringback for that stretch, same as any phone that doesn't
+  // answer instantly. ~30s ≈ 5 rings at the standard US ~6s ring cadence.
+  // Skipped when the business's own phone already rang first above — that
+  // already gave the caller a real ring period before falling back here.
+  const alreadyRangBusinessPhone = Boolean(business?.phone) && dialCallStatus !== undefined;
+  const ringPause = alreadyRangBusinessPhone ? "" : `<Pause length="30"/>`;
+
+  return twiml(`<Response>${ringPause}<Dial><Sip>sip:${registered.call_id}@sip.retellai.com</Sip></Dial></Response>`);
 }
