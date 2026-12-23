@@ -19,7 +19,11 @@ import {
   publishAgentVersion,
   createAgentVersion,
   transferCallTool,
+  bookAppointmentTool,
+  saveCallerDetailsTool,
   RetellApiError,
+  type TransferCallTool,
+  type CustomTool,
 } from "@/lib/retell";
 import { buildPromptFromConfig, DEFAULT_BUILDER_CONFIG, type AgentBuilderConfig } from "@/lib/retell-agent-config";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
@@ -218,6 +222,13 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
   config.pronunciationDictionary = pronunciationResult.entries;
   const prompt = buildPromptFromConfig(config);
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
+  const bookingWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/book-appointment`;
+  const callerDetailsWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/save-caller-details`;
+  const generalTools: (TransferCallTool | CustomTool)[] = [
+    ...(config.transferNumber ? [transferCallTool(config.transferNumber)] : []),
+    bookAppointmentTool(bookingWebhookUrl),
+    saveCallerDetailsTool(callerDetailsWebhookUrl),
+  ];
 
   let agentId: string;
   let llmId: string;
@@ -225,7 +236,7 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
     const llm = await createRetellLlm({
       generalPrompt: prompt,
       beginMessage: config.welcomeMessage,
-      generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+      generalTools,
     });
     const agent = await createAgent({
       agentName: config.agentName,
@@ -319,6 +330,13 @@ export async function updateBuilderAgent(
   config.pronunciationDictionary = pronunciationResult.entries;
   const prompt = buildPromptFromConfig(config);
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
+  const bookingWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/book-appointment`;
+  const callerDetailsWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/save-caller-details`;
+  const generalTools: (TransferCallTool | CustomTool)[] = [
+    ...(config.transferNumber ? [transferCallTool(config.transferNumber)] : []),
+    bookAppointmentTool(bookingWebhookUrl),
+    saveCallerDetailsTool(callerDetailsWebhookUrl),
+  ];
 
   let retellAgentId = row.retell_agent_id;
   let retellLlmId = row.retell_llm_id;
@@ -342,7 +360,7 @@ export async function updateBuilderAgent(
       const llm = await createRetellLlm({
         generalPrompt: prompt,
         beginMessage: config.welcomeMessage,
-        generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+        generalTools,
       });
       const agent = await createAgent({
         agentName: config.agentName,
@@ -373,7 +391,7 @@ export async function updateBuilderAgent(
       await updateRetellLlm(row.retell_llm_id, {
         generalPrompt: prompt,
         beginMessage: config.welcomeMessage,
-        generalTools: config.transferNumber ? [transferCallTool(config.transferNumber)] : [],
+        generalTools,
       });
       await updateAgent(row.retell_agent_id, {
         agentName: config.agentName,
