@@ -22,7 +22,7 @@ export default async function SmsConsentPage({
   searchParams: Promise<{ business?: string }>;
 }) {
   const { business } = await searchParams;
-  const businessName = business?.trim() || "a business using Ringly";
+  const businessName = business?.trim() || "Ringly";
 
   return (
     <div className="marketing">
@@ -211,11 +211,7 @@ export default async function SmsConsentPage({
           <h2>The actual consent form</h2>
           <p>
             This is the live form a staff member fills in — the exact checkboxes, wording, and links a customer&apos;s
-            consent is recorded against. Business name shown: <strong>{businessName}</strong>.{" "}
-            <span className="fill">
-              Add <code>?business=Your+Business+Name</code> to this page&apos;s URL to preview it with a specific
-              business&apos;s name.
-            </span>
+            consent is recorded against. Business name shown: <strong>{businessName}</strong>.
           </p>
 
           <ConsentFormPreview businessName={businessName} />

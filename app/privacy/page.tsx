@@ -18,415 +18,332 @@ export default function PrivacyPage() {
         <div className="wrap">
           <h1>Ringly Privacy Policy</h1>
           <p className="updated">
-            <strong>Effective date:</strong> December 23, 2026
-            <br />
-            <strong>Last updated:</strong> December 23, 2026
-          </p>
-          <div className="notice">
-            <strong>Publication note:</strong> This is a working draft based on the supplied Ringly policy. It is
-            not legal advice and has not been reviewed by a lawyer. The items marked{" "}
-            <span className="fill">[ACTION REQUIRED]</span> contain facts that cannot safely be inferred from the
-            supplied document. Confirm them and have a qualified US privacy lawyer review this policy before
-            publishing.
-          </div>
-
-          <div className="toc">
-            <p>Contents</p>
-            <ol>
-              <li>Who we are</li>
-              <li>Information we collect</li>
-              <li>How we use information</li>
-              <li>The AI receptionist and call processing</li>
-              <li>Voice recordings and transcripts</li>
-              <li>SMS communications and consent</li>
-              <li>Appointment and booking information</li>
-              <li>Third-party service providers</li>
-              <li>Data storage, security and retention</li>
-              <li>Data sharing and disclosure</li>
-              <li>Your privacy rights</li>
-              <li>Cookies and analytics</li>
-              <li>Children&apos;s privacy</li>
-              <li>International data processing</li>
-              <li>Contact us</li>
-              <li>Changes to this policy</li>
-            </ol>
-          </div>
-
-          <h2>1. Who we are</h2>
-          <p>
-            Ringly (&quot;Ringly,&quot; &quot;we,&quot; &quot;us&quot;) provides an AI receptionist and related
-            software-as-a-service platform (the &quot;Service&quot;) used by home-service businesses, including
-            electricians, plumbers, HVAC companies, roofers, locksmiths, pest-control businesses and similar
-            trades. The Service helps these businesses answer and manage customer calls, texts, bookings and
-            customer records. This Privacy Policy explains what information we collect through the Service, how
-            we use it, and the choices available to you.
-          </p>
-          <p>
-            Ringly is operated by{" "}
-            <span className="fill">
-              [ACTION REQUIRED: INSERT THE FULL LEGAL NAME OF THE PERSON OR LEGAL ENTITY THAT OPERATES RINGLY]
-            </span>
-            , with a business address of{" "}
-            <span className="fill">
-              [ACTION REQUIRED: INSERT A VALID BUSINESS OR REGISTERED ADDRESS, OR OBTAIN LEGAL ADVICE ON AN
-              APPROPRIATE ADDRESS FOR PRIVACY NOTICES]
-            </span>
-            .
-          </p>
-          <p>
-            This policy applies to Ringly&apos;s own website, dashboard and SMS/voice platform. It does not apply
-            to a trade business&apos;s separate website or to information that business collects outside Ringly.
-          </p>
-          <p>
-            Two kinds of people use the Service, and this policy covers both: (1) the trade business that signs up
-            for and configures Ringly (an &quot;Account&quot;), and (2) that business&apos;s own customers, who
-            call, text or book with the business and whose information the Account holder enters into or collects
-            through Ringly on the business&apos;s behalf. Ringly&apos;s platform-level policies (this page and our
-            Terms &amp; Conditions) are separate from, and do not replace, the privacy or messaging disclosures an
-            individual trade business gives its own customers.
+            <strong>Last updated: 23 December 2026</strong>
           </p>
 
-          <h2>2. Information we collect</h2>
-          <p>We collect the following categories of information through the Service:</p>
+          <p>
+            This Privacy Policy explains how Ringly collects, uses, stores, and shares information when you visit
+            the Ringly website, create an account, or use the Ringly platform and related services (the
+            &quot;Service&quot;).
+          </p>
+          <p>
+            Ringly is an AI receptionist and business communications platform. The Service may help businesses
+            answer calls, manage enquiries, capture customer details, organise appointments, maintain customer
+            records, and send service-related messages.
+          </p>
+          <p>
+            By using the Service, you acknowledge that you have read this Privacy Policy. If you do not agree with
+            this Policy, do not use the Service.
+          </p>
+
+          <h2>1. Information we collect</h2>
+          <p>The information we collect depends on how you use Ringly and which features are enabled.</p>
+
+          <h3>1.1 Account and business information</h3>
+          <p>We may collect:</p>
           <ul>
-            <li>
-              <strong>Account information:</strong> name, email address, password (handled by our authentication
-              provider, Supabase, rather than stored by Ringly in plain text), and business details provided at
-              signup, such as business name, trade/industry, business phone number, website and business hours.
-            </li>
-            <li>
-              <strong>Customer information entered or collected through the Service:</strong> names, phone
-              numbers, email addresses, service addresses, job/service details, notes and appointment details for
-              an Account holder&apos;s own customers.
-            </li>
-            <li>
-              <strong>Call data:</strong> the phone numbers involved in a call, call duration and call status and,
-              where recording is enabled and callers have been appropriately informed, call recordings and text
-              transcripts.
-            </li>
-            <li>
-              <strong>SMS/text message data:</strong> message content and metadata, including sender, recipient,
-              timestamp and delivery status, for messages sent and received through the Service, together with
-              SMS consent records.
-            </li>
-            <li>
-              <strong>Billing information:</strong> payment information is processed by our payment processor,
-              Stripe. Ringly does not store full payment-card numbers.
-            </li>
-            <li>
-              <strong>Usage information:</strong> technical and log information generated when people use the
-              dashboard and Service.
-            </li>
+            <li>account name and email address;</li>
+            <li>login and authentication information;</li>
+            <li>business name, business type, contact details, and operating information;</li>
+            <li>account roles, team members, and permission settings;</li>
+            <li>subscription, plan, billing status, and transaction references; and</li>
+            <li>preferences, configuration, and support requests.</li>
+          </ul>
+          <p>
+            Payment card details are generally handled by the payment provider used at checkout. Ringly may
+            receive payment status, subscription details, billing identifiers, and limited transaction information
+            needed to manage your account.
+          </p>
+
+          <h3>1.2 Caller and customer information</h3>
+          <p>
+            When a business uses Ringly to handle its customer communications, the Service may process information
+            supplied by callers or entered by the business, including:
+          </p>
+          <ul>
+            <li>names and phone numbers;</li>
+            <li>email addresses and service addresses;</li>
+            <li>enquiry details, job descriptions, and service requirements;</li>
+            <li>appointment requests, bookings, and scheduling information;</li>
+            <li>call audio, recordings, transcripts, and call summaries, where those features are enabled;</li>
+            <li>messages sent or received through supported messaging features;</li>
+            <li>customer history, notes, and interaction records; and</li>
+            <li>information about urgency, requested services, or follow-up actions.</li>
+          </ul>
+          <p>
+            The business using Ringly determines what information it collects from its own customers and is
+            responsible for providing any notices and obtaining any permissions or consents required by law.
+          </p>
+
+          <h3>1.3 Technical and usage information</h3>
+          <p>We may collect technical information such as:</p>
+          <ul>
+            <li>IP address and approximate location derived from it;</li>
+            <li>browser type, device type, operating system, and language;</li>
+            <li>pages and features accessed, timestamps, and interaction events;</li>
+            <li>diagnostic, error, performance, and security logs; and</li>
+            <li>cookie or similar technology information where such technologies are used.</li>
           </ul>
 
-          <h2>3. How we use information</h2>
-          <p>We use the information described above to:</p>
+          <h3>1.4 Support and communications</h3>
+          <p>
+            If you contact support or communicate with Ringly, we may process the contents of your message,
+            contact details, attachments you provide, and information needed to investigate and respond.
+          </p>
+
+          <h2>2. How we use information</h2>
+          <p>We may use information to:</p>
           <ul>
-            <li>Operate the AI receptionist, including answering calls, taking messages and booking appointments.</li>
-            <li>
-              Send appointment confirmations, scheduling updates, job reminders and customer-service text messages
-              on an Account&apos;s behalf, where the required consent has been obtained and recorded.
-            </li>
-            <li>Maintain an Account holder&apos;s customer records, call history and booking history.</li>
-            <li>Provide customer support and respond to inquiries.</li>
-            <li>Process subscription payments and manage billing.</li>
-            <li>Maintain the security and integrity of the Service and comply with legal obligations.</li>
-            <li>Improve, maintain and troubleshoot the Service.</li>
+            <li>create, authenticate, and administer accounts;</li>
+            <li>provide, operate, and maintain the Service;</li>
+            <li>configure AI receptionist behaviour and business knowledge;</li>
+            <li>process calls, messages, customer enquiries, and appointment workflows;</li>
+            <li>create customer records, call summaries, notifications, and analytics;</li>
+            <li>connect calendars, phone numbers, messaging services, and other integrations you choose;</li>
+            <li>process subscriptions, payments, and billing administration;</li>
+            <li>provide support and respond to requests;</li>
+            <li>detect, prevent, and investigate fraud, abuse, security incidents, and service misuse;</li>
+            <li>monitor and improve reliability, performance, and functionality;</li>
+            <li>comply with legal obligations and enforce applicable terms; and</li>
+            <li>communicate important service, security, billing, and policy updates.</li>
           </ul>
-
-          <h2>4. The AI receptionist and call processing</h2>
           <p>
-            When someone calls a business using Ringly, the call may be answered by Ringly&apos;s AI receptionist,
-            which uses voice-AI technology provided by Retell AI. The content of the call, including what the
-            caller says and what the AI responds, may be processed in real time to understand the caller,
-            generate a response and, where configured, take actions such as logging a message, saving caller
-            details or booking an appointment on the business&apos;s calendar.
-          </p>
-          <p>
-            The Account holder configures what the AI receptionist knows and does, including its greeting,
-            business information, FAQs, booking rules and escalation triggers, through the Ringly dashboard. That
-            configuration and any business knowledge entered into it are also stored as part of the Service.
+            We do not use customer call recordings, transcripts, or business data for unrelated purposes simply
+            because they are processed by the Service.
           </p>
 
-          <h2>5. Voice recordings and transcripts</h2>
+          <h2>3. AI processing</h2>
           <p>
-            Whether a call is recorded, and how long a recording is retained, may depend on the Account
-            holder&apos;s settings and applicable law. Where recording is enabled, the Account holder is
-            responsible for ensuring that callers receive any notice and that any consent required by applicable
-            law is obtained. Where a call is recorded, an audio recording and/or text transcript may be generated,
-            stored as part of the call record and made available to the Account holder in the dashboard.
+            Ringly includes AI-powered features that may process caller speech, text, business instructions, FAQs,
+            customer details, and other information to generate responses, summaries, classifications, or workflow
+            actions.
           </p>
           <p>
-            <span className="fill">
-              [ACTION REQUIRED: Confirm the exact recording behaviour in the live product, including whether
-              recording is enabled by default, how callers are notified, and the actual retention/deletion period.
-              Make sure the product&apos;s call announcement and settings match this section.]
-            </span>
+            AI outputs may be inaccurate or incomplete. Businesses should review their configurations and maintain
+            appropriate human oversight.
+          </p>
+          <p>
+            Information may be processed by third-party AI, voice, speech, or infrastructure providers to deliver
+            the features requested by the business. The information shared is limited to what is reasonably needed
+            for the relevant feature, subject to the applicable provider arrangements.
           </p>
 
-          <h2>6. SMS communications and messaging consent</h2>
+          <h2>4. Calls, recordings, and transcripts</h2>
           <p>
-            Ringly can send transactional text messages, such as appointment confirmations, scheduling updates,
-            job reminders and customer-service messages, and may support promotional or marketing text messages
-            separately, on an Account holder&apos;s behalf to that Account&apos;s own customers.
+            Depending on the business&apos;s configuration and the features enabled, Ringly may process call
+            metadata, audio, recordings, transcripts, summaries, and caller details.
+          </p>
+          <p>The business using Ringly is responsible for:</p>
+          <ul>
+            <li>deciding whether call recording or transcription is enabled;</li>
+            <li>providing required notices to callers;</li>
+            <li>obtaining consent where required;</li>
+            <li>using recordings and transcripts only for lawful purposes; and</li>
+            <li>setting appropriate access and retention practices for its team.</li>
+          </ul>
+          <p>
+            If you are a caller contacting a business that uses Ringly, contact that business directly for
+            questions about its call-recording practices or the information it controls.
+          </p>
+
+          <h2>5. SMS and messaging privacy</h2>
+          <p>
+            Ringly may process phone numbers, message content, delivery information, opt-in records, and opt-out
+            records to provide supported messaging features.
           </p>
           <p>
-            A phone number, a call to a business or an appointment booking is not, by itself, treated as consent
-            to receive text messages. The relevant type of consent must be obtained and recorded before messages
-            are sent. Message frequency varies, and message and data rates may apply. A recipient can reply{" "}
-            <strong>STOP</strong> to opt out of messages and <strong>HELP</strong> for help. Message handling and
-            opt-out controls are subject to the capabilities and configuration of the relevant messaging provider.
+            A business using Ringly is responsible for obtaining legally required consent before sending messages
+            and for honouring opt-out requests, including STOP requests where supported.
           </p>
           <p>
             <strong>
-              We do not share mobile phone numbers or SMS consent information with third parties or affiliates for
-              their own marketing or promotional purposes.
-            </strong>{" "}
-            Phone numbers and consent records are used to operate the messaging features described above and are
-            shared with service providers only as needed to deliver those messages.
+              Mobile information and SMS consent data will not be shared with third parties or affiliates for
+              their own marketing or promotional purposes. All the above categories exclude text messaging
+              originator opt-in data and consent; this information won&apos;t be shared with any third parties.
+            </strong>
+          </p>
+          <p>
+            Messaging and opt-in information may be processed by service providers acting on behalf of Ringly
+            solely as needed to provide, route, secure, and support the messaging service, subject to applicable
+            agreements and law. It is not sold or provided to unrelated parties for their own promotional
+            campaigns.
+          </p>
+          <p>
+            Message and data rates may apply to recipients. Delivery and availability depend on carriers and
+            messaging providers.
           </p>
 
-          <h2>7. Appointment and booking information</h2>
-          <p>
-            When an appointment is booked, whether by the AI receptionist during a call or by a staff member in
-            the dashboard, Ringly may store the customer&apos;s name, contact details, service details, location
-            and appointment time. Where the Account has connected a calendar, Ringly uses its calendar integration
-            to create or manage the corresponding calendar event.
-          </p>
+          <h2>6. How we share information</h2>
+          <p>We may share information in the following limited circumstances:</p>
 
-          <h2>8. Third-party service providers</h2>
-          <p>
-            Ringly uses third-party service providers to operate the Service. Based on the supplied implementation
-            information, these include:
-          </p>
+          <h3>6.1 Service providers</h3>
+          <p>We may use service providers to operate the Service, such as providers for:</p>
           <ul>
-            <li>
-              <strong>Twilio</strong> — telephone and SMS infrastructure, including connecting phone numbers,
-              placing and receiving calls, and sending and receiving text messages.
-            </li>
-            <li>
-              <strong>Retell AI</strong> — voice-AI technology that powers the AI receptionist and processes call
-              audio in real time.
-            </li>
-            <li>
-              <strong>Supabase</strong> — database, authentication and backend infrastructure.
-            </li>
-            <li>
-              <strong>Stripe</strong> — payment processing for subscription billing.
-            </li>
-            <li>
-              <strong>Apiroc</strong> — calendar integration used to create and manage appointments on an
-              Account&apos;s connected calendar.
-            </li>
-            <li>
-              <strong>Resend</strong> — transactional email delivery, such as account or service-related emails.
-            </li>
-            <li>
-              <strong>OpenAI</strong> — certain dashboard assistant features that help an Account holder search or
-              ask questions about their own business data.
-            </li>
-            <li>
-              <strong>Vercel</strong> — application hosting.
-            </li>
+            <li>cloud hosting, databases, and application infrastructure;</li>
+            <li>account authentication and security;</li>
+            <li>AI, voice, speech processing, and call handling;</li>
+            <li>phone numbers, telecommunications, and SMS delivery;</li>
+            <li>payment processing and subscription management;</li>
+            <li>email delivery and customer support; and</li>
+            <li>calendar and other integrations that a user chooses to connect.</li>
           </ul>
           <p>
-            These providers process information as needed to provide their respective services and are subject to
-            their own privacy terms and practices.{" "}
-            <span className="fill">
-              [ACTION REQUIRED: Confirm that every provider listed above is currently used in the production
-              application, identify any additional providers that receive personal data, and remove any provider
-              that is not actually used.]
-            </span>
+            These providers may process information on our behalf to provide their services. They are not
+            authorised to use information they process for Ringly to independently market their own products to
+            you.
           </p>
 
-          <h2>9. Data storage, security and retention</h2>
+          <h3>6.2 Integrations you enable</h3>
           <p>
-            Ringly stores Service data using Supabase-hosted database infrastructure. Supabase describes security
-            measures for its platform, including encryption in transit and at rest. Access to an Account&apos;s
-            data within Ringly is intended to be restricted to authenticated users associated with that Account,
-            such as its owner and authorised staff, subject to role-based permissions.
+            If you connect a third-party service, information may be exchanged with that provider as needed to
+            operate the integration. The third party&apos;s own privacy policy and terms may also apply.
           </p>
           <p>
-            Ringly retains information for as long as reasonably necessary to provide the Service, maintain
-            Account records, comply with legal obligations, resolve disputes and enforce agreements. When an
-            Account is closed, Ringly will delete or de-identify information in accordance with its applicable
-            deletion procedures, except where information must be retained for a longer period, such as billing
-            or accounting records.
-          </p>
-          <p>
-            <span className="fill">
-              [ACTION REQUIRED: Insert the actual deletion/retention periods for closed accounts, call recordings,
-              transcripts, SMS records, customer records, backups and billing records. Do not publish a specific
-              number of days until it has been confirmed against the implemented deletion and backup processes.]
-            </span>
-          </p>
-          <p>
-            Ringly uses access controls and security measures intended to protect information. No online service
-            can guarantee that information will be completely secure.
-          </p>
-          <p>
-            <span className="fill">
-              [ACTION REQUIRED: Add any further security measures only if verified in the production system. Do
-              not claim certifications or audits that Ringly has not obtained.]
-            </span>
+            You can generally disconnect an integration through the relevant account settings. Disconnecting an
+            integration may not delete information already held by the third-party provider.
           </p>
 
-          <h2>10. Data sharing and disclosure</h2>
-          <p>Ringly does not sell personal information. Ringly may share information:</p>
+          <h3>6.3 Legal, safety, and business transfers</h3>
+          <p>We may disclose information if reasonably necessary to:</p>
           <ul>
-            <li>With the service providers listed in Section 8, as needed to operate the Service.</li>
+            <li>comply with applicable law, regulation, legal process, or lawful requests;</li>
+            <li>protect the rights, safety, and security of Ringly, users, customers, or others;</li>
+            <li>investigate fraud, abuse, or security incidents; or</li>
             <li>
-              Within an Account, where the Account&apos;s owner and authorised staff may access that Account&apos;s
-              own customer and call data in accordance with their permissions.
-            </li>
-            <li>
-              Where required by law, legal process or a lawful request, or where disclosure is reasonably
-              necessary to protect the rights, property or safety of Ringly, its users or others.
-            </li>
-            <li>
-              In connection with a merger, acquisition, financing or sale of all or part of Ringly&apos;s business,
-              subject to appropriate protections for personal information.
+              complete a merger, financing, restructuring, acquisition, or sale of all or part of the relevant
+              business, subject to appropriate protections and applicable law.
             </li>
           </ul>
 
-          <h2>11. Your privacy rights</h2>
+          <h3>6.4 No sale of personal information</h3>
           <p>
-            Depending on where you live, you may have rights to access, correct, delete or receive a copy of your
-            personal information, and to opt out of certain processing. The rights available to you depend on
-            applicable law and the circumstances of the request.
-          </p>
-          <p>
-            A customer of one of Ringly&apos;s business Accounts should generally contact that business directly
-            about personal information the business collected about them through Ringly. The business, as the
-            Account holder, is responsible for responding to requests about its own customers, subject to
-            applicable law. Account holders with questions about their own Account data, and anyone wishing to
-            contact Ringly directly about a privacy request, can use the contact details in Section 15.
-          </p>
-          <p>
-            <span className="fill">
-              [ACTION REQUIRED: Have US privacy counsel determine which state privacy laws apply to Ringly and its
-              customers, and add any required state-specific disclosures, rights, appeal process, authorised-agent
-              process and designated request method. Do not state that a particular law applies until
-              applicability has been assessed.]
-            </span>
+            Ringly does not sell personal information for money. We do not share mobile information or SMS
+            consent data with third parties or affiliates for their own marketing or promotional purposes.
           </p>
 
-          <h2>12. Cookies and analytics</h2>
-          <p>
-            Ringly may use cookies or similar technologies that are necessary to operate the website and
-            dashboard, including technologies used by Supabase authentication to maintain signed-in sessions.
-          </p>
-          <p>
-            <span className="fill">
-              [ACTION REQUIRED: Verify the production website and dashboard for all cookies, local/session
-              storage, analytics, advertising pixels, error-monitoring and tracking tools. List the tools actually
-              used and explain their purposes. The supplied draft says no third-party advertising or analytics
-              cookies were found in the codebase when it was prepared, but that has not been independently
-              verified here.]
-            </span>
-          </p>
-
-          <h2>13. Children&apos;s privacy</h2>
-          <p>
-            The Service is intended for business use by adults operating or working at a home-service business and
-            is not directed to children under 13. Ringly does not knowingly seek to collect personal information
-            from children under 13. If you believe a child has provided personal information to Ringly, contact us
-            using the details in Section 15 so that we can review the request and take appropriate steps.
-          </p>
-
-          <h2>14. International data processing</h2>
-          <p>
-            Ringly is intended for use by businesses operating in the United States. Ringly and its service
-            providers may process or store information in the United States and in other countries where they or
-            their service providers operate. Where required by applicable law, Ringly will use appropriate
-            measures for international transfers of personal information.
-          </p>
-          <p>
-            <span className="fill">
-              [ACTION REQUIRED: Confirm the actual hosting and processing regions used by Supabase, Twilio, Retell
-              AI, Stripe, Apiroc, Resend, OpenAI and Vercel for Ringly&apos;s production accounts. Add specific
-              country/transfer disclosures or safeguards where required. Do not claim all data stays in the
-              United States unless verified.]
-            </span>
-          </p>
-
-          <h2>15. Contact us</h2>
-          <p>For questions about this Privacy Policy or privacy-related requests, contact:</p>
-          <p>
-            <strong>Email:</strong>{" "}
-            <span className="fill">
-              [ACTION REQUIRED: CONFIRM THE PRIVACY CONTACT EMAIL ADDRESS — for example, whether{" "}
-              <code>hello@ringlyai.space</code> is the correct monitored address for privacy requests.]
-            </span>
-          </p>
-          <p>
-            <strong>Business/legal name:</strong>{" "}
-            <span className="fill">[ACTION REQUIRED: INSERT THE LEGAL OPERATOR NAME.]</span>
-          </p>
-          <p>
-            <strong>Postal address:</strong>{" "}
-            <span className="fill">
-              [ACTION REQUIRED: INSERT THE APPROPRIATE BUSINESS OR PRIVACY CONTACT ADDRESS, OR OBTAIN LEGAL ADVICE
-              ON AN ALTERNATIVE.]
-            </span>
-          </p>
-
-          <h2>16. Changes to this policy</h2>
-          <p>
-            Ringly may update this Privacy Policy from time to time. The &quot;Last updated&quot; date at the top
-            of the policy will be revised when changes are made. Where required, material changes will be
-            communicated through the dashboard, by email or by another appropriate method. The updated policy will
-            explain when the changes take effect.
-          </p>
-
-          <hr style={{ margin: "40px 0", border: 0, borderTop: "1px solid var(--line)" }} />
-
-          <h2>Outstanding information required before publication</h2>
-          <p>The following cannot be truthfully completed from the supplied document alone:</p>
+          <h2>7. Data retention</h2>
+          <p>We retain information for as long as reasonably necessary to:</p>
           <ul>
+            <li>provide the Service and maintain your account;</li>
             <li>
-              <strong>Legal operator name</strong> — the full legal name of the individual or entity operating
-              Ringly.
+              preserve customer, call, booking, and messaging records according to the business&apos;s
+              configuration and product features;
             </li>
-            <li>
-              <strong>Business/privacy address</strong> — the address that should legally appear in the policy.
-            </li>
-            <li>
-              <strong>Privacy contact email</strong> — confirm the monitored address for privacy requests.
-            </li>
-            <li>
-              <strong>Retention schedule</strong> — actual deletion periods for closed accounts, calls,
-              recordings, transcripts, SMS, customer data, backups and billing records.
-            </li>
-            <li>
-              <strong>Recording behaviour</strong> — confirm defaults, caller notice and retention in the live
-              product.
-            </li>
-            <li>
-              <strong>Applicable US state privacy laws</strong> — obtain a legal applicability review and add
-              required notices.
-            </li>
-            <li>
-              <strong>Cookies and analytics</strong> — verify production cookies, analytics, tracking and
-              monitoring tools.
-            </li>
-            <li>
-              <strong>International processing</strong> — verify the actual regions used by production vendors
-              and any required transfer disclosures.
-            </li>
-            <li>
-              <strong>Provider list</strong> — confirm each listed provider is actually used in production and add
-              any missing providers.
-            </li>
+            <li>resolve disputes and provide support;</li>
+            <li>maintain security, prevent fraud, and investigate misuse;</li>
+            <li>comply with legal, accounting, and regulatory obligations; and</li>
+            <li>enforce agreements.</li>
           </ul>
           <p>
-            <strong>
-              Do not submit this as a final legal policy or use it as the sole proof of SMS opt-in.
-            </strong>{" "}
-            The Privacy Policy explains privacy practices; Twilio opt-in proof must separately show the actual
-            customer-facing consent process, such as the live form and unchecked consent checkbox used by the
-            relevant trade business.
+            Retention periods may vary depending on the type of information, the settings selected by the
+            business, the status of the account, and applicable legal requirements. Information may remain in
+            secure backups for a limited period after deletion from active systems.
           </p>
+          <p>
+            Businesses using Ringly are responsible for deciding how long they need to retain their own customer
+            information and for configuring or requesting deletion where supported.
+          </p>
+
+          <h2>8. Data security</h2>
+          <p>
+            We use reasonable technical and organisational measures designed to protect information against
+            unauthorised access, loss, misuse, alteration, and disclosure.
+          </p>
+          <p>
+            No online service or method of electronic storage is completely secure. We cannot guarantee absolute
+            security. Users are responsible for protecting their account credentials, devices, email accounts, and
+            connected third-party accounts.
+          </p>
+          <p>
+            If you suspect unauthorised access to your Ringly account, use the available account security controls
+            and contact support promptly.
+          </p>
+
+          <h2>9. International data processing</h2>
+          <p>
+            Ringly and its service providers may process or store information in countries other than the country
+            where the information was collected or where the user is located.
+          </p>
+          <p>
+            Where required, appropriate safeguards will be used for international transfers. The privacy laws of
+            the country where information is processed may differ from those in your location.
+          </p>
+
+          <h2>10. Your privacy choices and rights</h2>
+          <p>Depending on your location and the laws that apply, you may have rights to:</p>
+          <ul>
+            <li>request access to personal information;</li>
+            <li>request correction of inaccurate information;</li>
+            <li>request deletion of personal information;</li>
+            <li>object to or request restriction of certain processing;</li>
+            <li>request a copy of certain information in a portable format;</li>
+            <li>withdraw consent where processing is based on consent; and</li>
+            <li>complain to a relevant privacy or data protection regulator.</li>
+          </ul>
+          <p>These rights are subject to applicable legal exceptions and may differ by jurisdiction.</p>
+          <p>
+            To make a privacy request, use the support/contact channel available through your Ringly account or
+            the contact details published on the Ringly website. We may need to verify your identity and clarify
+            the request before taking action.
+          </p>
+          <p>
+            If your information is held by a business that uses Ringly, you may need to contact that business
+            directly. Ringly may assist the business in responding to a valid request where appropriate.
+          </p>
+
+          <h2>11. Cookies and similar technologies</h2>
+          <p>
+            Ringly may use essential cookies or similar technologies needed for functions such as authentication,
+            account security, session management, and user preferences.
+          </p>
+          <p>
+            If analytics or advertising technologies are used, they should be disclosed through the relevant
+            cookie notice or consent controls where required by law. Browser settings may allow you to block or
+            delete cookies, but some parts of the Service may not work correctly if essential cookies are disabled.
+          </p>
+
+          <h2>12. Children&apos;s privacy</h2>
+          <p>
+            The Service is designed for business use and is not directed to children. We do not knowingly collect
+            personal information directly from children in a manner that violates applicable law. If you believe a
+            child has provided personal information to Ringly, contact support so the matter can be reviewed.
+          </p>
+          <p>
+            Businesses using Ringly must not knowingly collect or process children&apos;s information through the
+            Service unless they have a lawful basis and have met all applicable requirements.
+          </p>
+
+          <h2>13. Third-party websites and services</h2>
+          <p>
+            The Service may contain links to third-party websites or connect to third-party products. Those
+            services are controlled by their respective providers and have their own privacy practices. Ringly is
+            not responsible for the privacy, security, or content of third-party services.
+          </p>
+          <p>
+            Review the relevant third-party privacy policy before connecting an account or providing information
+            to that provider.
+          </p>
+
+          <h2>14. Changes to this Privacy Policy</h2>
+          <p>
+            We may update this Privacy Policy as the Service, technology, or legal requirements change. The
+            &quot;Last updated&quot; date at the top shows when it was most recently revised.
+          </p>
+          <p>
+            If a change is material, we will take reasonable steps to provide notice through the Service, by email
+            where available, or on the Ringly website. Continued use of the Service after an updated Policy takes
+            effect is subject to the updated Policy, to the extent permitted by law.
+          </p>
+
+          <h2>15. Contact and privacy requests</h2>
+          <p>
+            For privacy questions or requests, use the support/contact channel available through your Ringly
+            account or the contact details published on the Ringly website:
+          </p>
+          <p>
+            <strong>Website:</strong> https://www.ringly.online
+          </p>
+          <p>If your request relates to information collected by a business using Ringly, contact that business directly as well.</p>
         </div>
       </main>
 

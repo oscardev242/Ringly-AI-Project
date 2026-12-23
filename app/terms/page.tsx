@@ -36,21 +36,18 @@ export default function TermsPage() {
           <h2>1. About Ringly</h2>
           <p>
             Ringly is a software-as-a-service platform designed to help businesses manage inbound customer
-            communications and related workflows. Features may include AI-powered call answering, lead and
-            caller information capture, appointment and booking workflows, call summaries, customer records,
-            business knowledge, call transfers, analytics, notifications, SMS messaging, reminders, and
-            integrations with third-party services.
+            communications and related workflows. Features may include AI-powered call answering, lead and caller
+            information capture, appointment and booking workflows, call summaries, customer records, business
+            knowledge, call transfers, analytics, notifications, SMS messaging, reminders, and integrations with
+            third-party services.
           </p>
           <p>
             In these Terms, &quot;Ringly,&quot; &quot;we,&quot; &quot;us,&quot; and &quot;our&quot; refer to the
-            Ringly service and the operator providing it. &quot;You&quot; and &quot;your&quot; refer to the
-            individual or business using the Service.
+            Ringly service. &quot;You&quot; and &quot;your&quot; refer to the individual or business using the
+            Service.
           </p>
-          <p>
-            <strong>Contact:</strong> hello@ringlyai.space
-            <br />
-            <strong>Website:</strong> https://www.ringly.online
-          </p>
+          <p>For support and enquiries, use the contact channel available through the Ringly website or your account.</p>
+          <p>Website: https://www.ringly.online</p>
 
           <h2>2. Eligibility and account registration</h2>
           <p>
@@ -63,7 +60,7 @@ export default function TermsPage() {
             <li>keep your login credentials secure and not share them with unauthorised people;</li>
             <li>promptly update account information that changes;</li>
             <li>ensure that each person accessing your account is authorised to do so;</li>
-            <li>notify us promptly at hello@ringlyai.space if you suspect unauthorised access; and</li>
+            <li>report suspected unauthorised access through the available Ringly support channel; and</li>
             <li>
               take responsibility for activity carried out through your account, except to the extent caused by
               our breach of these Terms or applicable law.
@@ -73,10 +70,7 @@ export default function TermsPage() {
             You must not create an account using false information, impersonate another person or business, or
             access another customer&apos;s account without permission.
           </p>
-          <p>
-            We may require verification of your identity, business, phone numbers, or authority to use particular
-            features.
-          </p>
+          <p>We may require verification of your identity, business, phone numbers, or authority to use particular features.</p>
 
           <h2>3. Business accounts, users, and permissions</h2>
           <p>
@@ -91,10 +85,7 @@ export default function TermsPage() {
             <li>they must comply with these Terms; and</li>
             <li>you remain responsible for their use of the Service through your business account.</li>
           </ul>
-          <p>
-            You must not use another business&apos;s data, phone number, calendar, customer list, or integrations
-            without authorisation.
-          </p>
+          <p>You must not use another business&apos;s data, phone number, calendar, customer list, or integrations without authorisation.</p>
 
           <h2>4. The Service and AI functionality</h2>
           <p>
@@ -113,10 +104,7 @@ export default function TermsPage() {
             <li>generate summaries, transcripts, analytics, and notifications; and</li>
             <li>send or receive SMS messages where enabled and permitted.</li>
           </ul>
-          <p>
-            Features may change, be unavailable in certain regions, or depend on third-party providers and your
-            configuration.
-          </p>
+          <p>Features may change, be unavailable in certain regions, or depend on third-party providers and your configuration.</p>
 
           <h3>4.1 AI limitations — human oversight required</h3>
           <p>
@@ -132,9 +120,7 @@ export default function TermsPage() {
             </li>
             <li>testing your receptionist and workflows before making them available to callers;</li>
             <li>monitoring call records, bookings, customer details, and escalations;</li>
-            <li>
-              providing a suitable human contact or alternative process for matters requiring human judgement; and
-            </li>
+            <li>providing a suitable human contact or alternative process for matters requiring human judgement; and</li>
             <li>correcting errors in information supplied to your customers.</li>
           </ul>
           <p>
@@ -170,10 +156,7 @@ export default function TermsPage() {
           <p>You are responsible for:</p>
           <ul>
             <li>the accuracy and legality of information you provide to Ringly;</li>
-            <li>
-              your services, workmanship, prices, quotes, appointments, cancellations, warranties, and customer
-              support;
-            </li>
+            <li>your services, workmanship, prices, quotes, appointments, cancellations, warranties, and customer support;</li>
             <li>confirming that bookings and job details are correct;</li>
             <li>
               obtaining all notices, permissions, consents, and authorisations required to record calls, process
@@ -197,9 +180,7 @@ export default function TermsPage() {
             <li>having authority to use each phone number connected to your account;</li>
             <li>configuring call forwarding and routing accurately;</li>
             <li>ensuring your carrier permits the forwarding arrangement;</li>
-            <li>
-              maintaining any required number subscriptions, balances, registrations, and regulatory approvals;
-            </li>
+            <li>maintaining any required number subscriptions, balances, registrations, and regulatory approvals;</li>
             <li>complying with caller-identification, telemarketing, do-not-call, recording, and calling laws; and</li>
             <li>
               informing callers where legally required that they may be interacting with an AI system or that a
@@ -267,8 +248,7 @@ export default function TermsPage() {
             recordings or transcripts.
           </p>
           <p>
-            Our handling of personal information is described in the <strong>Privacy Policy</strong>:{" "}
-            <Link href="/privacy">https://www.ringly.online/privacy</Link>.
+            Our handling of personal information is described in the <Link href="/privacy">Privacy Policy</Link>.
           </p>
 
           <h2>9. Plans, trials, usage, and payment</h2>
@@ -281,8 +261,8 @@ export default function TermsPage() {
           <h3>9.1 Subscription and billing</h3>
           <p>
             By purchasing a subscription, you authorise the applicable payment provider to charge your selected
-            payment method for the subscription and any applicable taxes, usage charges, add-ons, or other
-            amounts disclosed at checkout.
+            payment method for the subscription and any applicable taxes, usage charges, add-ons, or other amounts
+            disclosed at checkout.
           </p>
           <p>Unless stated otherwise at checkout:</p>
           <ul>
@@ -335,10 +315,10 @@ export default function TermsPage() {
 
           <h3>9.5 Cancellation</h3>
           <p>
-            You may cancel a subscription through the billing controls in your account, if available, or by
-            contacting hello@ringlyai.space. Unless the checkout terms state otherwise, cancellation takes effect
-            at the end of the current paid billing period. You may continue to use paid features until that
-            period ends, subject to these Terms.
+            You may cancel a subscription through the billing controls in your account, if available, or by using
+            the support channel available through the Ringly website or your account. Unless the checkout terms
+            state otherwise, cancellation takes effect at the end of the current paid billing period. You may
+            continue to use paid features until that period ends, subject to these Terms.
           </p>
           <p>
             You are responsible for cancelling before the next renewal date to avoid the next recurring charge.
@@ -353,15 +333,15 @@ export default function TermsPage() {
             non-excludable consumer rights or remedies you may have under applicable law.
           </p>
           <p>
-            If you believe you have been charged incorrectly, contact hello@ringlyai.space with the account
-            details and relevant invoice.
+            If you believe you have been charged incorrectly, use the support channel available through the Ringly
+            website or your account and provide the relevant account and invoice details.
           </p>
 
           <h2>10. Third-party services and integrations</h2>
           <p>
-            The Service may connect with or rely on third-party providers, including payment processors,
-            telephony and messaging providers, AI and voice providers, hosting and database providers, email
-            providers, calendar services, and other integrations.
+            The Service may connect with or rely on third-party providers, including payment processors, telephony
+            and messaging providers, AI and voice providers, hosting and database providers, email providers,
+            calendar services, and other integrations.
           </p>
           <p>
             Your use of a third-party service may also be subject to that provider&apos;s own terms, privacy
@@ -392,14 +372,8 @@ export default function TermsPage() {
               written permission;
             </li>
             <li>bypass authentication, usage limits, security controls, or plan restrictions;</li>
-            <li>
-              use the Service to make decisions that unlawfully discriminate or create unacceptable safety risks;
-              or
-            </li>
-            <li>
-              use the AI features to provide emergency, medical, legal, or financial advice as a substitute for a
-              qualified professional.
-            </li>
+            <li>use the Service to make decisions that unlawfully discriminate or create unacceptable safety risks; or</li>
+            <li>use the AI features to provide emergency, medical, legal, or financial advice as a substitute for a qualified professional.</li>
           </ul>
           <p>We may investigate suspected misuse and take proportionate action, including limiting or suspending access.</p>
 
@@ -431,9 +405,9 @@ export default function TermsPage() {
             interfaces, and related intellectual property, excluding Customer Data and third-party materials.
           </p>
           <p>
-            We grant you a limited, revocable, non-exclusive, non-transferable right to access and use the
-            Service during your subscription or authorised access period, solely for your internal business
-            purposes and in accordance with these Terms.
+            We grant you a limited, revocable, non-exclusive, non-transferable right to access and use the Service
+            during your subscription or authorised access period, solely for your internal business purposes and
+            in accordance with these Terms.
           </p>
           <p>
             You must not remove proprietary notices, copy or create derivative works of the Service, or use
@@ -470,7 +444,7 @@ export default function TermsPage() {
             accounts, and business systems. You should maintain appropriate backups of information that is
             important to your business and should not treat Ringly as your only recordkeeping system.
           </p>
-          <p>If you become aware of a suspected security issue involving your account, contact hello@ringlyai.space promptly.</p>
+          <p>If you become aware of a suspected security issue involving your account, report it through the available Ringly support channel.</p>
 
           <h2>16. Suspension and termination</h2>
           <p>You may stop using the Service at any time and may cancel your subscription as described above.</p>
@@ -490,8 +464,8 @@ export default function TermsPage() {
           </p>
           <p>
             On termination, your right to access the Service ends. You remain responsible for fees incurred up to
-            the effective termination date. Data export or deletion options may be available in your account or
-            on request, subject to technical limits, legal obligations, backups, and the Privacy Policy.
+            the effective termination date. Data export or deletion options may be available in your account or on
+            request, subject to technical limits, legal obligations, backups, and the Privacy Policy.
           </p>
 
           <h2>17. Disclaimers</h2>
@@ -505,10 +479,7 @@ export default function TermsPage() {
             We do not warrant the accuracy or completeness of AI-generated content, call transcripts, summaries,
             caller-provided information, automated classifications, or third-party data.
           </p>
-          <p>
-            Nothing in these Terms excludes a warranty, guarantee, right, or remedy that cannot lawfully be
-            excluded or limited.
-          </p>
+          <p>Nothing in these Terms excludes a warranty, guarantee, right, or remedy that cannot lawfully be excluded or limited.</p>
 
           <h2>18. Limitation of liability</h2>
           <p>To the maximum extent permitted by applicable law:</p>
@@ -544,8 +515,8 @@ export default function TermsPage() {
             <li>your unlawful use of the Service;</li>
             <li>your breach of these Terms;</li>
             <li>
-              your failure to obtain required consent or provide required notices for calls, recordings,
-              messages, or personal information;
+              your failure to obtain required consent or provide required notices for calls, recordings, messages,
+              or personal information;
             </li>
             <li>your products, trade services, employees, contractors, or dealings with your customers; or</li>
             <li>
@@ -561,11 +532,8 @@ export default function TermsPage() {
 
           <h2>20. Privacy</h2>
           <p>
-            Our Privacy Policy explains how we collect, use, disclose, and protect personal information. It forms
-            part of these Terms and is available at:
-          </p>
-          <p>
-            <Link href="/privacy">https://www.ringly.online/privacy</Link>
+            Our <Link href="/privacy">Privacy Policy</Link> explains how we collect, use, disclose, and protect
+            personal information. It forms part of these Terms.
           </p>
           <p>
             By using the Service, you acknowledge that you have had the opportunity to review the Privacy Policy.
@@ -575,35 +543,29 @@ export default function TermsPage() {
           <h2>21. Changes to these Terms</h2>
           <p>
             We may update these Terms from time to time. The &quot;Last updated&quot; date at the top indicates
-            when the Terms were most recently revised.
+            when they were most recently revised.
           </p>
           <p>
             If we make a material change, we will take reasonable steps to notify account owners, such as by
             email, an in-product notice, or a notice on our website. Changes will apply from the stated effective
-            date. Your continued use of the Service after that date constitutes acceptance of the updated Terms
-            to the extent permitted by law. If you do not agree, you must stop using the Service and cancel any
+            date. Your continued use of the Service after that date constitutes acceptance of the updated Terms to
+            the extent permitted by law. If you do not agree, you must stop using the Service and cancel any
             subscription.
           </p>
 
           <h2>22. Governing law and disputes</h2>
           <p>
-            These Terms are subject to the laws that apply to the entity operating Ringly and the location from
-            which the relevant agreement is legally formed, without limiting any mandatory consumer protections
-            that apply to you.
+            These Terms are governed by the laws that apply to the relevant agreement, subject always to any
+            mandatory consumer protection or other legal rights that apply to you and cannot lawfully be excluded.
           </p>
           <p>
-            <span className="fill">
-              The legal operator&apos;s registered name, place of establishment, and the intended governing-law
-              jurisdiction must be confirmed and stated here before these Terms are treated as a final legal
-              agreement.
-            </span>{" "}
-            Nothing in this section removes any right to bring a claim in a court or tribunal where that right
-            cannot lawfully be excluded.
+            If a dispute arises, the parties should first try in good faith to resolve it through the support
+            channel available on the Ringly website or in the user&apos;s account. This does not prevent either
+            party from seeking urgent legal relief or from exercising rights that cannot lawfully be restricted.
           </p>
           <p>
-            Before starting formal proceedings, you and Ringly agree to try in good faith to resolve a dispute by
-            contacting hello@ringlyai.space and providing a written description of the issue and the outcome
-            sought. This does not prevent either party from seeking urgent legal relief where necessary.
+            Nothing in these Terms requires a customer to give up a right to bring a claim before a court,
+            tribunal, regulator, or other body where that right is protected by applicable law.
           </p>
 
           <h2>23. General terms</h2>
@@ -622,12 +584,12 @@ export default function TermsPage() {
             </li>
             <li>
               <strong>Assignment:</strong> You may not transfer your rights or obligations under these Terms
-              without our written consent. We may assign these Terms as part of a merger, restructuring,
-              financing, or sale of the relevant business or assets, subject to applicable law.
+              without written consent. Rights and obligations may be transferred as part of a merger,
+              restructuring, financing, or sale of the relevant business or assets, subject to applicable law.
             </li>
             <li>
-              <strong>Force majeure:</strong> We are not responsible for delay or failure caused by events beyond
-              our reasonable control, including natural disasters, widespread outages, war, labour disputes,
+              <strong>Force majeure:</strong> Ringly is not responsible for delay or failure caused by events
+              beyond reasonable control, including natural disasters, widespread outages, war, labour disputes,
               government action, or failures of telecommunications, hosting, or other infrastructure providers.
             </li>
             <li>
@@ -641,25 +603,8 @@ export default function TermsPage() {
           </ul>
 
           <h2>24. Contact</h2>
-          <p>For questions about these Terms, billing, account access, or the Service, contact:</p>
-          <p>
-            <strong>Email:</strong> hello@ringlyai.space
-            <br />
-            <strong>Website:</strong> https://www.ringly.online
-          </p>
-
-          <hr style={{ margin: "40px 0", border: 0, borderTop: "1px solid var(--line)" }} />
-
-          <p>
-            <strong className="fill">
-              Important publication note: This draft uses the Ringly service name and the contact email currently
-              supplied, but the legal operator&apos;s registered name, registered/business address, and
-              governing-law jurisdiction have not been provided. Those details must be confirmed before
-              publication. Have a lawyer familiar with the jurisdictions where Ringly operates review these Terms,
-              especially the subscription, liability, indemnity, privacy, call-recording, and messaging
-              provisions.
-            </strong>
-          </p>
+          <p>For questions about these Terms, billing, account access, or the Service, use the contact channel available through the Ringly website or your account.</p>
+          <p>Website: https://www.ringly.online</p>
         </div>
       </main>
 
