@@ -1,6 +1,7 @@
 import Link from "next/link";
 import "../marketing.css";
 import { ConsentFormPreview } from "./consent-form-preview";
+import { PublicOptInForm } from "./public-opt-in-form";
 
 export const metadata = { title: "SMS Consent & Messaging Policy — Ringly" };
 // Reads searchParams (the optional ?business= preview param) — same
@@ -205,6 +206,16 @@ export default async function SmsConsentPage({
             <strong>Website:</strong> https://www.ringly.online
           </p>
           <p>For a message sent by a Ringly customer business, contact the business identified in that message.</p>
+
+          <hr style={{ margin: "40px 0", border: 0, borderTop: "1px solid var(--line)" }} />
+
+          <h2>Public opt-in form</h2>
+          <p>
+            This is the actual public opt-in checkbox and wording shown to customers on this page. Business name
+            shown: <strong>{businessName}</strong>.
+          </p>
+
+          <PublicOptInForm businessName={businessName} />
 
           <hr style={{ margin: "40px 0", border: 0, borderTop: "1px solid var(--line)" }} />
 
