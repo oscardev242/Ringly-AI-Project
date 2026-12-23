@@ -76,7 +76,11 @@ export async function POST(request: Request) {
   const location = args.location?.trim();
   const date = args.date?.trim();
   const time = args.time?.trim();
-  const customerPhone = args.customer_phone?.trim() || callerPhoneFallback || undefined;
+  // The real Twilio caller ID is ground truth for a live inbound call —
+  // prefer it over the AI's speech-to-text transcription of a spoken
+  // phone number, which is unreliable and previously caused duplicate
+  // customer records when it didn't match the number already on file.
+  const customerPhone = callerPhoneFallback || args.customer_phone?.trim() || undefined;
   const customerEmail = args.customer_email?.trim() || undefined;
 
   if (!customerName || !service || !location || !date || !time) {
