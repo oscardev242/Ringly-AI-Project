@@ -276,6 +276,17 @@
   .marketing .legal .toc ol { columns: 1; }
 }
 
+/* public sms consent opt-in form (/sms-consent) */
+.marketing .consent-form { max-width: 560px; }
+.marketing .consent-form .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-weight: 600; color: var(--ink); font-size: 14px; }
+.marketing .consent-form .field input[type="text"],
+.marketing .consent-form .field input[type="tel"] {
+  min-height: 46px; padding: 0 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 15px; font-weight: 400; color: var(--ink); background: #fff;
+}
+.marketing .consent-form .field input:focus { outline: 2px solid var(--bright); outline-offset: 1px; }
+.marketing .consent-form .consent-checkbox input[type="checkbox"] { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--violet); }
+
 /* range sliders */
 .marketing .loss input { appearance: none; background: none; cursor: pointer; }
 .marketing .loss input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #8f68e6; }

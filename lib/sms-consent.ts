@@ -40,7 +40,8 @@ export function buildConsentText(businessName: string, type: ConsentType): strin
 export type ConsentSource =
   | "staff_booking_form"
   | "staff_customer_form"
-  | "sms_start_reply";
+  | "sms_start_reply"
+  | "public_website_form";
 
 export type RecordConsentInput = {
   businessId: string;

@@ -211,8 +211,10 @@ export default async function SmsConsentPage({
 
           <h2>Public opt-in form</h2>
           <p>
-            This is the actual public opt-in checkbox and wording shown to customers on this page. Business name
-            shown: <strong>{businessName}</strong>.
+            This is the real, functional public opt-in form a customer uses to contact a participating business
+            and, optionally, agree to receive SMS messages from it. Submitting it creates a real enquiry record;
+            checking the box separately records a real, timestamped SMS consent. Business name pre-filled from
+            this link: <strong>{businessName}</strong>.
           </p>
 
           <PublicOptInForm businessName={businessName} />
