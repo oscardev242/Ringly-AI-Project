@@ -80,7 +80,7 @@ describe("POST /api/webhooks/twilio/voice", () => {
     const body = await res.text();
 
     expect(mocks.registerPhoneCall).toHaveBeenCalledTimes(1);
-    expect(body).toContain('<Pause length="30"/><Dial><Sip>sip:retell-call-1@sip.retellai.com</Sip></Dial>');
+    expect(body).toContain('<Pause length="10"/><Dial><Sip>sip:retell-call-1@sip.retellai.com</Sip></Dial>');
   });
 
   it("rings the business's own phone first when one is saved, without touching the AI", async () => {
