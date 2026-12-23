@@ -616,6 +616,7 @@ export default function TermsPage() {
           <nav aria-label="Footer">
             <Link href="/privacy">Privacy Policy</Link>
             <Link href="/terms">Terms &amp; Conditions</Link>
+            <Link href="/sms-consent">SMS Consent</Link>
           </nav>
         </div>
       </footer>

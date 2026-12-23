@@ -655,6 +655,7 @@ export default function Home() {
             <a href="#faq">Questions</a>
             <a href="/privacy">Privacy Policy</a>
             <a href="/terms">Terms &amp; Conditions</a>
+            <a href="/sms-consent">SMS Consent</a>
           </nav>
         </div>
       </footer>

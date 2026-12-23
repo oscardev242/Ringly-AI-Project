@@ -19,6 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <footer className="legal-footer">
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/sms-consent">SMS Consent</a>
       </footer>
     </div>
   );
