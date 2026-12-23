@@ -5,7 +5,7 @@ import { sendSms } from "@/lib/twilio";
 import { sendAlertEmail } from "@/lib/email";
 import { getBusinessPlanId } from "@/lib/plan-limits";
 import { recomputeCustomerValueTier } from "@/lib/customer-value";
-import { isAutomationAllowedForPlan, getAutomation, logAutomationRun } from "@/lib/automations";
+import { isAutomationAllowedForPlan, getAutomation, logAutomationRun, updateAutomationRun } from "@/lib/automations";
 
 type RetellCallEvent = {
   event: "call_started" | "call_ended" | "call_analyzed";
@@ -148,19 +148,33 @@ export async function POST(request: Request) {
       call.transcript &&
       urgentAutomation.config.keywords.some((kw) => call.transcript!.toLowerCase().includes(kw.toLowerCase()));
     if (urgentAutomation.enabled && (custom?.emergency === true || keywordHit)) {
-      const { data: alert } = await supabase
-        .from("urgent_alerts")
-        .insert({
-          business_id: callRow.business_id,
-          call_id: callRow.id,
-          customer_name: str(custom?.caller_name) || null,
-          customer_phone: callRow.from_number,
-          address: str(custom?.caller_address) || null,
-          job_type: str(custom?.job_type) || null,
-          reason: str(custom?.urgency_reason) || (keywordHit ? "Matched a configured urgent keyword." : null),
-        })
-        .select("id")
-        .single();
+      // logAutomationRun's dedupe index (business_id, type, trigger_ref,
+      // run_key) means a retried/duplicate "call_analyzed" webhook for the
+      // same call can never raise a second urgent_alerts row or send a
+      // second SMS/email — checked before any insert or send, not after.
+      const reserved = await logAutomationRun(supabase, {
+        businessId: callRow.business_id,
+        type: "urgent_escalation",
+        triggerRef: callRow.id,
+        runKey: "alert",
+        status: "scheduled",
+      });
+
+      const { data: alert } = reserved.duplicate
+        ? { data: null }
+        : await supabase
+            .from("urgent_alerts")
+            .insert({
+              business_id: callRow.business_id,
+              call_id: callRow.id,
+              customer_name: str(custom?.caller_name) || null,
+              customer_phone: callRow.from_number,
+              address: str(custom?.caller_address) || null,
+              job_type: str(custom?.job_type) || null,
+              reason: str(custom?.urgency_reason) || (keywordHit ? "Matched a configured urgent keyword." : null),
+            })
+            .select("id")
+            .single();
 
       if (alert) {
         const { data: business } = await supabase.from("businesses").select("name").eq("id", callRow.business_id).maybeSingle();
@@ -201,14 +215,12 @@ export async function POST(request: Request) {
             errors.push(`email: ${result.error}`);
           }
         }
-        await logAutomationRun(supabase, {
-          businessId: callRow.business_id,
-          type: "urgent_escalation",
-          triggerRef: alert.id,
-          runKey: "alert",
-          status: ok ? "sent" : "failed",
-          error: errors.length ? errors.join("; ") : null,
-        });
+        if (!reserved.duplicate) {
+          await updateAutomationRun(supabase, reserved.id, {
+            status: ok ? "sent" : "failed",
+            error: errors.length ? errors.join("; ") : null,
+          });
+        }
       }
     }
   }

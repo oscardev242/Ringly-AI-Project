@@ -341,7 +341,7 @@ export async function updateBuilderAgent(
   let retellAgentId = row.retell_agent_id;
   let retellLlmId = row.retell_llm_id;
   let latestVersion = row.latest_version;
-  let isPublished = false;
+  const isPublished = false;
 
   try {
     // The Retell agent a row points at can go missing independently of this
