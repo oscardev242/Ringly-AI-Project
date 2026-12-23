@@ -42,6 +42,7 @@ const OWNER_MEMBERSHIP = {
   businessName: "Jamie Plumbing",
   role: "owner" as const,
   firstName: "Jamie",
+  timezone: "UTC",
 };
 
 function emptyDraft(overrides: Partial<KnowledgeDraft> = {}): KnowledgeDraft {

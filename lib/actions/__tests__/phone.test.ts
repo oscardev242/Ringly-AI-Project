@@ -76,6 +76,7 @@ const OWNER_MEMBERSHIP = {
   businessName: "Jamie Plumbing",
   role: "owner" as const,
   firstName: "Jamie",
+  timezone: "UTC",
 };
 
 const VALID_NUMBER = "+12175551234";

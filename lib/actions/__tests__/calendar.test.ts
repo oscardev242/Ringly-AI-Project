@@ -47,6 +47,7 @@ const STAFF_MEMBERSHIP = {
   businessName: "Jamie Plumbing",
   role: "staff" as const,
   firstName: "Jamie",
+  timezone: "UTC",
 };
 
 async function setup() {
@@ -137,5 +138,81 @@ describe("bookAppointment", () => {
     });
 
     expect(res).toEqual({ error: "Calendar isn't connected." });
+  });
+});
+
+type MockResult = { data?: unknown; error?: unknown };
+
+function makeSupabaseMock(resultsByTable: Record<string, MockResult[]>) {
+  const counters: Record<string, number> = {};
+  const from = vi.fn((table: string) => {
+    const queue = resultsByTable[table] ?? [];
+    const idx = counters[table] ?? 0;
+    counters[table] = idx + 1;
+    const result = queue[idx] ?? { data: null, error: null };
+    const builder: Record<string, unknown> = {};
+    const chain = () => builder;
+    builder.select = vi.fn(chain);
+    builder.eq = vi.fn(chain);
+    builder.order = vi.fn(chain);
+    builder.limit = vi.fn(chain);
+    builder.maybeSingle = vi.fn(() => Promise.resolve(result));
+    // A query with no .maybeSingle()/.single() call (the plain "list rows"
+    // queries here) resolves off the thenable itself, same as the real
+    // supabase-js query builder.
+    builder.then = (resolve: (v: MockResult) => void) => resolve(result);
+    return builder;
+  });
+  return { from } as never;
+}
+
+describe("getWeekEvents", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("attaches appointmentId to a staff-booked event, not just ones the AI booked", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
+    const supabase = makeSupabaseMock({
+      calendar_connections: [
+        { data: { id: "conn-1", apiroc_end_user_account_id: "eu-1", status: "connected" }, error: null },
+      ],
+      appointments: [
+        {
+          data: [
+            { id: "appt-staff", apiroc_event_id: "evt-staff", booked_by: "staff" },
+            { id: "appt-ringly", apiroc_event_id: "evt-ringly", booked_by: "ringly" },
+          ],
+          error: null,
+        },
+      ],
+    });
+    mocks.createClient.mockResolvedValue(supabase);
+
+    const apiroc = await import("@/lib/apiroc");
+    vi.mocked(apiroc.listCalendars).mockResolvedValue([{ id: "cal-1", isPrimary: true } as never]);
+    vi.mocked(apiroc.listEvents).mockResolvedValue([
+      {
+        id: "evt-staff",
+        title: "Check up",
+        start: { dateTime: "2026-02-01T10:00:00Z" },
+        end: { dateTime: "2026-02-01T10:30:00Z" },
+        isCancelled: false,
+      },
+      {
+        id: "evt-ringly",
+        title: "Drain cleaning",
+        start: { dateTime: "2026-02-01T11:00:00Z" },
+        end: { dateTime: "2026-02-01T11:30:00Z" },
+        isCancelled: false,
+      },
+    ] as never);
+
+    const { getWeekEvents } = await import("@/lib/actions/calendar");
+    const res = await getWeekEvents("2026-02-01T00:00:00Z", "2026-02-08T00:00:00Z", "UTC");
+
+    expect(res).toEqual([
+      expect.objectContaining({ id: "evt-staff", appointmentId: "appt-staff", bookedByRingly: false }),
+      expect.objectContaining({ id: "evt-ringly", appointmentId: "appt-ringly", bookedByRingly: true }),
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getWeekEvents, markAppointmentCompleted, type WeekEvent } from "@/lib/actions/calendar";
+import { cancelAppointment, getWeekEvents, markAppointmentCompleted, type WeekEvent } from "@/lib/actions/calendar";
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -71,6 +71,8 @@ export function CalendarGrid({
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [internalRefreshKey, setInternalRefreshKey] = useState(0);
 
   // Adjusting state during render (not in an effect) when a prop/state the
@@ -125,6 +127,20 @@ export function CalendarGrid({
     setCompleting(false);
     if (result && "error" in result) {
       setCompleteError(result.error);
+      return;
+    }
+    setSelectedEventId(null);
+    setInternalRefreshKey((k) => k + 1);
+  }
+
+  async function handleCancel(appointmentId: string, title: string) {
+    if (!confirm(`Remove "${title}" from the calendar? This cancels the booking.`)) return;
+    setCancelling(true);
+    setCancelError(null);
+    const result = await cancelAppointment(appointmentId);
+    setCancelling(false);
+    if (result && "error" in result) {
+      setCancelError(result.error);
       return;
     }
     setSelectedEventId(null);
@@ -281,13 +297,26 @@ export function CalendarGrid({
                 {completeError}
               </p>
             )}
+            {cancelError && (
+              <p className="err" role="alert" style={{ margin: 0 }}>
+                {cancelError}
+              </p>
+            )}
             <button
               type="button"
               className="btn"
-              disabled={completing}
+              disabled={completing || cancelling}
               onClick={() => handleMarkComplete(selectedEvent.appointmentId!)}
             >
               {completing ? "Marking complete…" : "Mark job complete"}
+            </button>
+            <button
+              type="button"
+              className="btn soft"
+              disabled={completing || cancelling}
+              onClick={() => handleCancel(selectedEvent.appointmentId!, selectedEvent.title)}
+            >
+              {cancelling ? "Removing…" : "Remove from calendar"}
             </button>
             <button type="button" className="btn soft" onClick={() => setSelectedEventId(null)}>
               Close

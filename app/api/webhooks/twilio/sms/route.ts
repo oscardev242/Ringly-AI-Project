@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidTwilioSignature, sendSms } from "@/lib/twilio";
-import { cancelAppointmentCore } from "@/lib/booking";
 import {
   getAutomation,
   logAutomationRun,
@@ -139,13 +138,17 @@ export async function POST(request: Request) {
 
   if (pending.automation_type === "job_reminders" && pending.trigger_ref) {
     if (upper === "C" || upper === "CANCEL APPOINTMENT") {
-      const result = await cancelAppointmentCore(supabase, pending.trigger_ref, pending.id);
-      await updateAutomationRun(supabase, pending.id, {
-        status: "resolved",
-        outcome: "error" in result ? "cancel_failed" : "cancelled_by_customer",
+      // A customer's reply never cancels the booking directly — it stays on
+      // the calendar until staff removes it themselves in the dashboard.
+      // This just flags the request so a human decides.
+      await supabase.from("notifications").insert({
+        business_id: phoneConnection.business_id,
+        type: "appointment_change",
+        title: "Customer asked to cancel",
+        body: `Reply to job reminder: "${body}".`,
       });
-      if ("error" in result) return twiml("Sorry, we couldn't cancel that automatically — please call us.");
-      return twiml("Your appointment has been cancelled. Call us any time if you'd like to rebook.");
+      await updateAutomationRun(supabase, pending.id, { status: "resolved", outcome: "cancel_requested" });
+      return twiml("We've let the team know — they'll call you to confirm the cancellation.");
     }
     if (upper.includes("RESCHED")) {
       await supabase.from("notifications").insert({

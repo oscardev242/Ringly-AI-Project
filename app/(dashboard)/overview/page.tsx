@@ -22,6 +22,18 @@ function formatRelative(iso: string): string {
   });
 }
 
+function greetingForTimezone(timezone: string): string {
+  const hour =
+    Number(
+      new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: timezone }).format(
+        new Date(),
+      ),
+    ) % 24;
+  if (hour >= 17) return "Good evening";
+  if (hour >= 12) return "Good afternoon";
+  return "Good morning";
+}
+
 // The shared dashboard layout already opts out of instant-navigation
 // validation, but per-page segments are still validated independently —
 // this page reads the session via the layout's membership check, so it
@@ -79,7 +91,9 @@ export default async function OverviewPage() {
     <div className="frame">
       <div className="top">
         <div>
-          <h1>Good morning, {membership?.firstName}</h1>
+          <h1>
+            {greetingForTimezone(membership?.timezone ?? "UTC")}, {membership?.firstName}
+          </h1>
           <p className="sub">
             Here&apos;s what {membership?.businessName} needs today.
           </p>

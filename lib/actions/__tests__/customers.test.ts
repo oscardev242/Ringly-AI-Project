@@ -40,6 +40,7 @@ const STAFF_MEMBERSHIP = {
   businessName: "Jamie Plumbing",
   role: "staff" as const,
   firstName: "Jamie",
+  timezone: "UTC",
 };
 
 async function setup() {

@@ -42,6 +42,7 @@ const OWNER = {
   businessName: "Jamie Plumbing",
   role: "owner" as const,
   firstName: "Jamie",
+  timezone: "UTC",
 };
 
 const VALID_INPUT = {

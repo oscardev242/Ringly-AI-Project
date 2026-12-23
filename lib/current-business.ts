@@ -6,6 +6,7 @@ export type CurrentMembership = {
   businessName: string;
   role: "owner" | "staff" | "technician";
   firstName: string;
+  timezone: string;
 };
 
 // The signed-in user's first active business. Ringly starts single-business
@@ -36,7 +37,7 @@ export async function getCurrentMembership(): Promise<CurrentMembership | null> 
   const fetchMembership = () =>
     supabase
       .from("business_members")
-      .select("business_id, role, businesses(name)")
+      .select("business_id, role, businesses(name, timezone)")
       .eq("user_id", user.id)
       .eq("status", "active")
       .limit(1)
@@ -53,14 +54,13 @@ export async function getCurrentMembership(): Promise<CurrentMembership | null> 
 
   if (!data) return null;
 
-  const businessName = Array.isArray(data.businesses)
-    ? data.businesses[0]?.name
-    : (data.businesses as { name: string } | null)?.name;
+  const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
 
   return {
     businessId: data.business_id,
-    businessName: businessName ?? "Your business",
+    businessName: business?.name ?? "Your business",
     role: data.role,
     firstName: user.user_metadata?.first_name ?? "there",
+    timezone: business?.timezone ?? "UTC",
   };
 }

@@ -5,7 +5,6 @@ vi.mock("@/lib/twilio", () => ({
   isValidTwilioSignature: vi.fn().mockReturnValue(true),
   sendSms: vi.fn().mockResolvedValue({ sid: "sid-1" }),
 }));
-vi.mock("@/lib/booking", () => ({ cancelAppointmentCore: vi.fn() }));
 vi.mock("@/lib/automations", () => ({
   getAutomation: vi.fn().mockResolvedValue({ config: {} }),
   logAutomationRun: vi.fn().mockResolvedValue({ id: "run-1", duplicate: false }),
@@ -145,6 +144,38 @@ describe("Twilio SMS webhook — STOP/START/HELP", () => {
     const res = await POST(postRequest({ From: "+15551234567", To: "+15559990000", Body: "STOP" }));
 
     expect(res.status).toBe(403);
+  });
+});
+
+describe("Twilio SMS webhook — job reminder cancel reply", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("flags a cancel request for staff instead of cancelling the appointment", async () => {
+    const mocks = await setup();
+    const pendingRun = { id: "run-1", automation_type: "job_reminders", trigger_ref: "appt-1" };
+    const supabase = makeSupabaseMock({
+      phone_connections: [{ data: PHONE_CONNECTION, error: null }],
+      businesses: [{ data: BUSINESS, error: null }],
+      customers: [{ data: CUSTOMER, error: null }],
+      automation_runs: [{ data: pendingRun, error: null }],
+      notifications: [{ data: { id: "notif-1" }, error: null }],
+    });
+    mocks.createAdminClient.mockReturnValue(supabase);
+
+    const { POST } = await import("@/app/api/webhooks/twilio/sms/route");
+    const res = await POST(postRequest({ From: "+15551234567", To: "+15559990000", Body: "C" }));
+
+    const fromMock = (supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
+    expect(fromMock).toHaveBeenCalledWith("notifications");
+    expect(fromMock).not.toHaveBeenCalledWith("appointments");
+    const { updateAutomationRun } = await import("@/lib/automations");
+    expect(vi.mocked(updateAutomationRun)).toHaveBeenCalledWith(
+      supabase,
+      "run-1",
+      expect.objectContaining({ outcome: "cancel_requested" }),
+    );
+    const text = await res.text();
+    expect(text).toContain("let the team know");
   });
 });
 

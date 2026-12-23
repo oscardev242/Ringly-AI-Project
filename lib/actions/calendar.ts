@@ -26,9 +26,10 @@ export type WeekEvent = {
   startsAt: string;
   endsAt: string;
   bookedByRingly: boolean;
-  // Only set for events Ringly itself booked (there's a row in our own
-  // `appointments` table to update) — an event added directly on the
-  // connected calendar has nothing to mark complete.
+  // Set for any event with a matching row in our own `appointments` table
+  // (booked by the AI or added by staff) — those can be marked complete or
+  // removed. An event added directly on the connected calendar has no such
+  // row, so this stays null and the event isn't clickable.
   appointmentId: string | null;
 };
 
@@ -82,24 +83,31 @@ export async function getWeekEvents(
     return { error: "Couldn't load events from the calendar." };
   }
 
-  const { data: ringlyBooked } = await supabase
+  // Every appointment Ringly knows about for this calendar connection, not
+  // just ones the AI itself booked — a staff-added booking still needs its
+  // appointmentId attached so it's clickable (mark complete / remove).
+  const { data: knownAppointments } = await supabase
     .from("appointments")
-    .select("id, apiroc_event_id")
+    .select("id, apiroc_event_id, booked_by")
     .eq("business_id", membership.businessId)
-    .eq("booked_by", "ringly")
     .eq("status", "confirmed");
-  const ringlyEventIds = new Map((ringlyBooked ?? []).map((a) => [a.apiroc_event_id, a.id]));
+  const appointmentsByEventId = new Map(
+    (knownAppointments ?? []).map((a) => [a.apiroc_event_id, a]),
+  );
 
   return events
     .filter((e) => !e.isCancelled)
-    .map((e) => ({
-      id: e.id,
-      title: e.title || "Busy",
-      startsAt: e.start.dateTime,
-      endsAt: e.end.dateTime,
-      bookedByRingly: ringlyEventIds.has(e.id),
-      appointmentId: ringlyEventIds.get(e.id) ?? null,
-    }));
+    .map((e) => {
+      const appointment = appointmentsByEventId.get(e.id);
+      return {
+        id: e.id,
+        title: e.title || "Busy",
+        startsAt: e.start.dateTime,
+        endsAt: e.end.dateTime,
+        bookedByRingly: appointment?.booked_by === "ringly",
+        appointmentId: appointment?.id ?? null,
+      };
+    });
 }
 
 export type CalendarConnectionRow = {

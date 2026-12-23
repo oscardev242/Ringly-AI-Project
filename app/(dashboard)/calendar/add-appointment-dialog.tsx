@@ -16,6 +16,12 @@ function toTimeInputValue(hour: number) {
   return `${String(Math.floor(hour)).padStart(2, "0")}:${hour % 1 ? "30" : "00"}`;
 }
 
+function addMinutesToTimeInputValue(time: string, minutes: number) {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + minutes;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function formatHour(hour: number) {
   const hour12 = ((Math.floor(hour) + 11) % 12) + 1;
   const minutes = hour % 1 ? "30" : "00";
@@ -54,11 +60,21 @@ export function AddAppointmentDialog({
       setPhone("");
       setSmsTransactional(false);
       setSmsMarketing(false);
+      // date/start/end are uncontrolled (defaultValue only applies on first
+      // mount), so re-seed them here each time the dialog opens with a new
+      // slot — otherwise they'd keep showing whichever slot was clicked
+      // first, not the one that triggered this open.
+      const dateInput = dialog.querySelector<HTMLInputElement>('input[name="date"]');
+      const startInput = dialog.querySelector<HTMLInputElement>('input[name="start"]');
+      const endInput = dialog.querySelector<HTMLInputElement>('input[name="end"]');
+      if (dateInput) dateInput.value = toDateInputValue(defaultDate);
+      if (startInput) startInput.value = toTimeInputValue(defaultHour);
+      if (endInput) endInput.value = addMinutesToTimeInputValue(toTimeInputValue(defaultHour), 30);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, defaultDate, defaultHour]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -71,6 +87,7 @@ export function AddAppointmentDialog({
     const customerEmail = String(form.get("email") || "").trim();
     const dateStr = String(form.get("date") || "");
     const timeStr = String(form.get("start") || "");
+    const endTimeStr = String(form.get("end") || "");
 
     if (!name) {
       setError("Enter who the appointment is for.");
@@ -95,8 +112,12 @@ export function AddAppointmentDialog({
       return;
     }
 
-    const end = new Date(start);
-    end.setMinutes(end.getMinutes() + 30);
+    const end = new Date(`${dateStr}T${endTimeStr}:00`);
+    const endHour = end.getHours() + end.getMinutes() / 60;
+    if (!(endHour > startHour && endHour <= GRID_END_HOUR)) {
+      setError(`Choose an end time after ${formatHour(startHour)} and by ${formatHour(GRID_END_HOUR)}.`);
+      return;
+    }
 
     setSubmitting(true);
     const result = await bookAppointment({
@@ -163,7 +184,7 @@ export function AddAppointmentDialog({
             />
           </div>
         )}
-        <div className="g2" style={{ marginTop: 18 }}>
+        <div className="g3" style={{ marginTop: 18 }}>
           <label className="field">
             <span>Day</span>
             <input
@@ -179,6 +200,15 @@ export function AddAppointmentDialog({
               type="time"
               step={1800}
               defaultValue={toTimeInputValue(defaultHour)}
+            />
+          </label>
+          <label className="field">
+            <span>Ends</span>
+            <input
+              name="end"
+              type="time"
+              step={1800}
+              defaultValue={addMinutesToTimeInputValue(toTimeInputValue(defaultHour), 30)}
             />
           </label>
         </div>
