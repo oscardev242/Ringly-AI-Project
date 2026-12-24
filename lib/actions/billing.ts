@@ -131,7 +131,6 @@ export type BillingOverview = {
   currentPeriodEnd: string | null;
   hasPaymentMethod: boolean;
   usageMinutes: number;
-  callsUsed: number;
   calendarConnectionsUsed: number;
   phoneConnectionsUsed: number;
   entitlements: PlanEntitlements;
@@ -213,7 +212,6 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
       currentPeriodEnd: null,
       hasPaymentMethod: false,
       usageMinutes: Math.round(totalSeconds / 60),
-      callsUsed: (calls ?? []).length,
       calendarConnectionsUsed: connections.calendars,
       phoneConnectionsUsed: connections.phones,
       entitlements: getEntitlementsForPlan("free"),
@@ -270,7 +268,6 @@ export async function getBillingOverview(): Promise<BillingOverview | { error: s
     currentPeriodEnd,
     hasPaymentMethod: Boolean(sub.default_payment_method),
     usageMinutes,
-    callsUsed: (calls ?? []).length,
     calendarConnectionsUsed: connections.calendars,
     phoneConnectionsUsed: connections.phones,
     entitlements: getEntitlementsForPlan(planId),

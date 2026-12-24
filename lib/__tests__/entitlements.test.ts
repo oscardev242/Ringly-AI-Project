@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 describe("getEntitlementsForPlan", () => {
-  it("matches the Free plan's spec: 20 calls, 1 calendar, 1 phone, 2 default workflows, no custom agents", async () => {
+  it("matches the Free plan's spec: 45 minutes, 1 calendar, 1 phone, 2 default workflows, no custom agents", async () => {
     const { getEntitlementsForPlan } = await import("@/lib/entitlements");
     const e = getEntitlementsForPlan("free");
-    expect(e.callsCap).toBe(20);
+    expect(e.minutesCap).toBe(45);
     expect(e.calendarLimit).toBe(1);
     expect(e.phoneLimit).toBe(1);
     expect(e.automations.sort()).toEqual(["job_reminders", "sms_follow_up"]);

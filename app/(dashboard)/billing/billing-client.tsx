@@ -55,7 +55,6 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
     currentPeriodEnd,
     hasPaymentMethod,
     usageMinutes,
-    callsUsed,
     calendarConnectionsUsed,
     phoneConnectionsUsed,
     entitlements,
@@ -68,9 +67,9 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
   const includedMinutes = plan?.includedMinutes ?? null;
   const usagePct = includedMinutes ? Math.min(100, Math.round((usageMinutes / includedMinutes) * 100)) : 0;
   const remainingMinutes = includedMinutes !== null ? Math.max(0, includedMinutes - usageMinutes) : null;
-  const callsCap = plan?.callsCap ?? null;
-  const callsPct = callsCap ? Math.min(100, Math.round((callsUsed / callsCap) * 100)) : 0;
-  const remainingCalls = callsCap !== null ? Math.max(0, callsCap - callsUsed) : null;
+  const minutesCap = plan?.minutesCap ?? null;
+  const capPct = minutesCap ? Math.min(100, Math.round((usageMinutes / minutesCap) * 100)) : 0;
+  const remainingCapMinutes = minutesCap !== null ? Math.max(0, minutesCap - usageMinutes) : null;
 
   const [portalPending, setPortalPending] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
@@ -251,22 +250,22 @@ export function BillingClient({ overview }: { overview: BillingOverview }) {
 
           <section className="card">
             <h2>Usage this period</h2>
-            {callsCap !== null ? (
+            {minutesCap !== null ? (
               <>
                 <div className="split" style={{ marginTop: 14 }}>
                   <span className="sub">
-                    <span className="num">{callsUsed.toLocaleString()}</span> of{" "}
-                    <span className="num">{callsCap.toLocaleString()}</span> calls used
+                    <span className="num">{usageMinutes.toLocaleString()}</span> of{" "}
+                    <span className="num">{minutesCap.toLocaleString()}</span> minutes used
                   </span>
-                  <span className="sub num">{remainingCalls?.toLocaleString()} left</span>
+                  <span className="sub num">{remainingCapMinutes?.toLocaleString()} left</span>
                 </div>
                 <div className="meter" style={{ marginTop: 10 }}>
-                  <i style={{ width: `${callsPct}%` }} />
+                  <i style={{ width: `${capPct}%` }} />
                 </div>
-                {remainingCalls === 0 && (
+                {remainingCapMinutes === 0 && (
                   <p className="err" role="alert" style={{ marginTop: 10 }}>
-                    You&apos;ve used all 20 calls included on the Free plan this month. New calls won&apos;t be
-                    answered until next month, or until you upgrade.
+                    You&apos;ve used all {minutesCap} minutes included on the Free plan this month. New calls
+                    won&apos;t be answered until next month, or until you upgrade.
                   </p>
                 )}
               </>

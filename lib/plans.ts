@@ -19,9 +19,10 @@ export type Plan = {
   best: boolean;
   // Included call-minutes per billing period. null = custom/no fixed cap.
   includedMinutes: number | null;
-  // Hard monthly call cap enforced server-side (see lib/plan-limits.ts).
-  // Only Free has one today — null means no cap is enforced.
-  callsCap: number | null;
+  // Hard monthly call-minutes cap enforced server-side (see
+  // lib/plan-limits.ts). Only Free has one today — null means no cap is
+  // enforced.
+  minutesCap: number | null;
   // Connection caps enforced server-side at connect/purchase time. null
   // means unlimited (Custom only — everything else has a stated number,
   // even if effectively open-ended like Enterprise's calendars).
@@ -36,14 +37,14 @@ export const PLANS: Plan[] = [
     monthlyPrice: 0,
     blurb: "Try Ringly with a real receptionist, no card required.",
     features: [
-      "20 calls cap",
+      "45 minutes cap",
       "1 calendar connection",
       "1 phone connection",
       "Default work flows",
     ],
     best: false,
     includedMinutes: null,
-    callsCap: 20,
+    minutesCap: 45,
     calendarLimit: 1,
     phoneLimit: 1,
   },
@@ -62,7 +63,7 @@ export const PLANS: Plan[] = [
     ],
     best: false,
     includedMinutes: 300,
-    callsCap: null,
+    minutesCap: null,
     calendarLimit: 3,
     phoneLimit: 1,
   },
@@ -81,7 +82,7 @@ export const PLANS: Plan[] = [
     ],
     best: true,
     includedMinutes: 750,
-    callsCap: null,
+    minutesCap: null,
     calendarLimit: 10,
     phoneLimit: 1,
   },
@@ -101,7 +102,7 @@ export const PLANS: Plan[] = [
     ],
     best: false,
     includedMinutes: 1300,
-    callsCap: null,
+    minutesCap: null,
     calendarLimit: null,
     phoneLimit: 5,
   },
@@ -120,7 +121,7 @@ export const PLANS: Plan[] = [
     ],
     best: false,
     includedMinutes: null,
-    callsCap: null,
+    minutesCap: null,
     calendarLimit: null,
     phoneLimit: null,
   },

@@ -25,30 +25,33 @@ export async function getBusinessPlanId(
   return raw && isPlanId(raw) ? raw : "free";
 }
 
-// Free's hard 20-calls-a-month cap (requirement: "the Free tier cannot
-// exceed 20 calls per billing month"). Free has no Stripe subscription, so
-// "billing month" here is the calendar month — the same fallback
-// getBillingOverview uses when there's no Stripe period to anchor to.
-export async function hasReachedMonthlyCallCap(
+// Free's hard 45-minutes-a-month cap (requirement: "the Free tier cannot
+// exceed 45 minutes of calls per billing month"). Free has no Stripe
+// subscription, so "billing month" here is the calendar month — the same
+// fallback getBillingOverview uses when there's no Stripe period to anchor
+// to. Measured by summed call duration, not call count, so a handful of
+// long calls hits the cap the same as many short ones.
+export async function hasReachedMonthlyMinutesCap(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   businessId: string,
 ): Promise<boolean> {
   const planId = await getBusinessPlanId(supabase, businessId);
-  const cap = getPlan(planId).callsCap;
+  const cap = getPlan(planId).minutesCap;
   if (cap === null) return false;
 
-  const { count, error } = await supabase
+  const { data, error } = await supabase
     .from("calls")
-    .select("id", { count: "exact", head: true })
+    .select("duration_seconds")
     .eq("business_id", businessId)
     .eq("is_demo", false)
     .gte("created_at", monthStartIso());
   if (error) {
-    console.error("[hasReachedMonthlyCallCap] calls count failed:", error);
+    console.error("[hasReachedMonthlyMinutesCap] calls query failed:", error);
     return false; // fail open — never block a caller over our own query error
   }
-  return (count ?? 0) >= cap;
+  const totalSeconds = (data ?? []).reduce((sum, c) => sum + (c.duration_seconds ?? 0), 0);
+  return totalSeconds >= cap * 60;
 }
 
 export async function hasReachedCalendarLimit(

@@ -10,7 +10,7 @@ vi.mock("@/lib/customers", () => ({
   findOrCreateCustomer: vi.fn().mockResolvedValue({ customerId: "cust-1", existed: false }),
 }));
 vi.mock("@/lib/plan-limits", () => ({
-  hasReachedMonthlyCallCap: vi.fn().mockResolvedValue(false),
+  hasReachedMonthlyMinutesCap: vi.fn().mockResolvedValue(false),
   getBusinessPlanId: vi.fn().mockResolvedValue("free"),
 }));
 vi.mock("@/lib/automations", () => ({

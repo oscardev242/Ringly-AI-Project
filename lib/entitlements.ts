@@ -16,7 +16,7 @@ export type PlanEntitlements = {
   planName: string;
   monthlyPrice: number | null;
   minutesIncluded: number | null;
-  callsCap: number | null;
+  minutesCap: number | null;
   calendarLimit: number | null;
   phoneLimit: number | null;
   automations: AutomationType[];
@@ -41,7 +41,7 @@ function computeEntitlements(planId: PlanId): PlanEntitlements {
     planName: plan.name,
     monthlyPrice: plan.monthlyPrice,
     minutesIncluded: plan.includedMinutes,
-    callsCap: plan.callsCap,
+    minutesCap: plan.minutesCap,
     calendarLimit: plan.calendarLimit,
     phoneLimit: plan.phoneLimit,
     automations: allowedAutomationsForPlan(planId),

@@ -117,7 +117,7 @@ Free and Growth plans include only SMS follow-up and job reminders; Pro,
 Enterprise and Custom include all seven.
 
 SUBSCRIPTION PLANS AND BILLING
-- Free — $0/mo, 20 calls cap, 1 calendar connection, 1 phone connection,
+- Free — $0/mo, 45 minutes cap, 1 calendar connection, 1 phone connection,
   default workflows only. No card required.
 - Growth — $249/mo, 300 included minutes, 24/7 AI answering, the two
   default automations, 3 calendar connections.
