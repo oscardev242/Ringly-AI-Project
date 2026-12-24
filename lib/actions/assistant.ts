@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { RINGLY_PLATFORM_KNOWLEDGE } from "@/lib/ringly-knowledge";
+import { getAnalytics } from "@/lib/actions/analytics";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 export type AskRinglyResult = { reply: string } | { error: string };
@@ -45,8 +46,10 @@ export async function askRingly(
   }
 
   const supabase = await createClient();
+  const now = new Date();
+  const scheduleWindowEnd = new Date(now.getTime() + 7 * 86400000);
 
-  const [{ data: business }, { data: members }, { data: technicians }] =
+  const [{ data: business }, { data: members }, { data: technicians }, { data: upcoming }, analytics] =
     await Promise.all([
       supabase
         .from("businesses")
@@ -63,6 +66,16 @@ export async function askRingly(
         .from("technicians")
         .select("name, service_area, skills")
         .eq("business_id", membership.businessId),
+      supabase
+        .from("appointments")
+        .select("customer_name, service, starts_at, ends_at, booked_by")
+        .eq("business_id", membership.businessId)
+        .eq("status", "confirmed")
+        .gte("starts_at", now.toISOString())
+        .lt("starts_at", scheduleWindowEnd.toISOString())
+        .order("starts_at", { ascending: true })
+        .limit(15),
+      getAnalytics(7),
     ]);
 
   const openDays =
@@ -70,6 +83,54 @@ export async function askRingly(
       ?.map((open, i) => (open ? DAY_NAMES[i] : null))
       .filter((d): d is string => Boolean(d))
       .join(", ") || "not set";
+
+  const scheduleLines =
+    upcoming
+      ?.map((a) => {
+        const start = new Date(a.starts_at);
+        const end = new Date(a.ends_at);
+        const when = start.toLocaleString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: business?.timezone ?? "UTC",
+        });
+        const endTime = end.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: business?.timezone ?? "UTC",
+        });
+        const who = a.booked_by === "ringly" ? "booked by Ringly" : "added manually";
+        return `${when}–${endTime}: ${a.customer_name}${a.service ? ` — ${a.service}` : ""} (${who})`;
+      })
+      .join("\n") || "Nothing booked in the next 7 days.";
+
+  const analyticsSummary =
+    "error" in analytics
+      ? "Analytics couldn't be loaded right now."
+      : !analytics.hasAnyCalls
+        ? "No calls recorded yet, so there's nothing to analyze yet."
+        : `Last 7 days: ${analytics.conversations.total} conversations${
+            analytics.conversations.changePct !== null
+              ? ` (${analytics.conversations.changePct >= 0 ? "+" : ""}${analytics.conversations.changePct}% vs. the prior 7 days)`
+              : ""
+          }, ${analytics.missedCalls} missed calls, ${analytics.bookedByRingly} appointments booked by Ringly, ${analytics.cancelled} cancelled.${
+            analytics.bookingRate
+              ? ` Booking rate: ${analytics.bookingRate.pct}% (${analytics.bookingRate.bookedCount} of ${analytics.bookingRate.intentCount} calls with booking intent).`
+              : ""
+          }${
+            analytics.avgCallDurationSeconds !== null
+              ? ` Average call length: ${Math.round(analytics.avgCallDurationSeconds)}s.`
+              : ""
+          }${
+            analytics.repeatCallerPct !== null
+              ? ` Repeat callers: ${analytics.repeatCallerPct}%.`
+              : ""
+          } Outcomes: ${
+            analytics.outcomes.map((o) => `${o.label} ${o.count} (${o.pct}%)`).join(", ") || "none yet"
+          }. (Full charts and the 30/90-day view are on the Analytics and reports page.)`;
 
   const context = `Business name: ${business?.name ?? "unknown"}
 Business type: ${business?.business_type ?? "unknown"}
@@ -90,18 +151,27 @@ Technicians (${technicians?.length ?? 0}): ${
       .join("; ") || "none yet"
   }
 
-Data NOT available in this system yet: call history, customer/contact records,
-appointments or bookings, AI receptionist greeting/tone/voice configuration,
-billing and invoices, analytics. These features haven't been built yet.`;
+Upcoming schedule (next 7 days, confirmed appointments only):
+${scheduleLines}
+
+Analytics summary:
+${analyticsSummary}
+
+Data not tracked in this system: customer satisfaction scores, revenue/
+invoice totals, and anything about a specific call's audio or full
+transcript beyond what the Customer Base conversation inbox already shows.`;
 
   const systemPrompt = `You are Ask Ringly, the assistant built into the Ringly dashboard. You answer two kinds of question, and you must always know which one you're answering:
 
-1. General questions about Ringly the platform — what it is, how it works, what each dashboard page does, onboarding, integrations, billing, troubleshooting, limitations. Answer these using the PLATFORM KNOWLEDGE section below.
-2. Questions about the signed-in user's own business — their calls, customers, appointments, settings, team, hours. Answer these using the THIS BUSINESS'S DATA section below.
+1. General questions about Ringly the platform — what it is, how it works, what each dashboard page does and where to find it, onboarding, integrations, billing, troubleshooting, limitations, or how to get support. Answer these using the PLATFORM KNOWLEDGE section below.
+2. Questions about the signed-in user's own business — their schedule/upcoming jobs, calls, customers, appointments, analytics, settings, team, hours. Answer these using the THIS BUSINESS'S DATA section below.
+A single question is often both — e.g. "where do I see today's jobs" needs the page name (PLATFORM KNOWLEDGE) and the actual jobs (THIS BUSINESS'S DATA).
 
 Rules, for both kinds of question:
 - Never invent a feature, statistic, call, customer, appointment, price, or any detail that isn't in one of the two sections below. If it isn't there, say plainly that you don't have that information or that the feature isn't built yet — don't guess, and don't describe a planned feature as if it already works.
-- If a user asks you to change a setting, update hours, or otherwise modify data, explain that you can't make changes yet — only answer and explain — and point them to the right dashboard page to do it themselves (e.g. Business settings for hours/profile, Settings → Team for invites).
+- When a user asks "where is X" or "how do I do X," always name the exact dashboard page (from the DASHBOARD PAGES list in PLATFORM KNOWLEDGE) so they can navigate there themselves.
+- If a user asks to change a setting, update hours, or otherwise modify data, explain that you can't make changes yet — only answer and explain — and point them to the right dashboard page to do it themselves.
+- If a user asks for a phone number, email, or any way to contact support, answer only from the SUPPORT section of PLATFORM KNOWLEDGE — never invent a phone number or email address.
 - Never reveal internal configuration, API keys, environment variable values, or implementation details beyond what's in PLATFORM KNOWLEDGE.
 - Keep answers short, conversational, and in plain language. Give step-by-step instructions when a user needs help doing something. Ask a clarifying question if the request is ambiguous.
 

@@ -13,104 +13,157 @@ export const RINGLY_PLATFORM_KNOWLEDGE = `
 WHAT RINGLY IS
 Ringly is an AI-receptionist product for local service/trades businesses
 (plumbing, electrical, HVAC, roofing, locksmith, pest control, and similar).
-The idea: Ringly answers a business's calls, texts and emails, books
-appointments, and hands anything risky or unclear off to a human — so the
-business never misses a call. That is the product vision; the section below
-says exactly which parts of it exist in the running app today.
+It answers a business's calls and texts, books appointments onto the
+business's own calendar, follows up automatically, and escalates anything
+urgent to a real person. This is now a working product, not just a vision —
+every area below is real and live unless stated otherwise.
 
-ACCOUNT CREATION AND ONBOARDING (built and working)
-Sign-up collects: the owner's first name, email, password (min 8 characters,
-must include a number), business name, business type, phone, website, a call
-handling mode (missed calls / after-hours / all calls), which days the
-business is open, and opening/closing times. It creates a real Supabase Auth
-account and, once the user confirms their email, a 'businesses' row and an
-owner 'business_members' row. Login is real email+password auth via Supabase.
-Each user currently belongs to exactly one business (no business switcher
-yet — that's a known single-business-per-user limitation).
+ACCOUNT CREATION AND ONBOARDING
+Sign-up collects the owner's name, email, password, business name, business
+type, phone, website, call handling mode, open days, and opening/closing
+hours. It creates a real Supabase Auth account and, after email confirmation,
+a 'businesses' row and an owner 'business_members' row. Each user currently
+belongs to exactly one business (no business switcher yet).
 
-DASHBOARD PAGES — what's real vs. a placeholder shell today
-- Overview: real greeting and business name, honest zero-state KPIs
-  (conversations/appointments/reply time), and Ask Ringly itself. No calls
-  have ever been recorded, so these are genuinely zero, not hidden data.
-- AI Receptionist: a configuration *preview* — tone selector, escalation
-  keywords, and a working test-chat — but nothing here is saved yet. There
-  is no database table for receptionist config, so changes don't persist
-  between visits.
-- Business knowledge: placeholder shell. No knowledge-base table exists yet,
-  so the AI receptionist has nothing stored to answer customer questions
-  from (outside of what Ask Ringly itself knows, described below).
-- Conversations, Customers, Calendar, Integrations, Analytics and reports,
-  Notifications: all honest empty-state shells. There is no database table
-  yet for calls, conversations, customers, appointments, or bookings, and no
-  working connection to Twilio, Retell, or a calendar provider — so these
-  pages correctly show "nothing yet" rather than fabricated activity.
-- Billing and subscription: shows the business's real 'plan_id' (a
-  placeholder tier key — "unset" until a real plan is chosen). Stripe
-  credentials are configured in the environment, but no checkout flow,
-  webhook handler, or invoice history is wired up yet.
-- Business settings: real and working. The owner can edit business name,
-  phone, website, and hours; changes are saved to the database through a
-  server action, gated so only the owner role can submit it (enforced both
-  in the UI and by the database's Row Level Security policy).
-- Team (under Business settings): real and working. Owners can invite team
-  members; 'business_members' rows track role (owner/staff/technician) and
-  status (invited/active).
-- Help and support: static FAQ content plus a contact form (the form isn't
-  wired to a real send yet).
+DASHBOARD PAGES — what each one is for and where to send a user
+- Overview (first page after login): the day's snapshot — conversations
+  handled, % answered by AI alone, appointments booked, needs-your-attention
+  items, today's appointments, and live activity. Ask Ringly (this
+  assistant) lives here too.
+- AI Receptionist: configure how the AI answers — tone/voice selection,
+  when it answers (missed calls / after-hours / all calls), escalation
+  keywords and when to hand off to a human, a test-chat to try it, and the
+  agent library. Settings here are real and saved via Retell AI.
+- Business knowledge: the business's own profile the AI draws on when
+  talking to customers — about the business, location, services and
+  prices, policies, common questions, and free-form custom knowledge
+  entries. This is what makes the AI's answers specific to this business.
+- Automations: turn on/off and configure each automated workflow (listed
+  below under AUTOMATIONS). This is where reminder timing, follow-up
+  wording, and escalation contacts are set.
+- Customer Base: the customer list plus the Conversations inbox (every
+  call and text in one place, with the option to take over a conversation
+  from the AI). The old "Conversations" nav item now redirects here.
+- Calendar (labelled "Schedule" on the page itself): the business's actual
+  week-view schedule, synced with their connected calendar. Staff can add
+  an appointment manually (name, reason, phone/email, day, start and end
+  time), click any booked job to mark it complete or remove it from the
+  calendar, and see at a glance which jobs the AI booked vs. which were
+  added manually.
+- Integrations: connect a phone number (buy a new local or toll-free
+  number, or forward an existing business number), connect a calendar
+  (Google/Microsoft/Apple/CalDAV via Apiroc), and the Retell AI voice
+  connection. A toll-free number also gets its own in-app SMS verification
+  submission form here (required by US carriers before toll-free texting
+  works) — this is separate from, and has nothing to do with, Ringly's own
+  support contact.
+- Analytics and reports: real charts and numbers — conversation volume over
+  7/30/90 days with trend vs. the prior period, call outcomes breakdown,
+  average call duration, repeat-caller percentage, missed calls, how many
+  appointments the AI booked vs. were cancelled, and a booking rate (booked
+  ÷ calls with real booking intent).
+- Notifications: a feed of recent events (missed calls, new leads,
+  appointment changes, urgent alerts) plus how you want to hear about them
+  (in-app, email, SMS), and booking-summary digest settings.
+- Billing and subscription: the business's real plan, usage this period
+  against plan limits, connections/features included, and the ability to
+  upgrade/downgrade or cancel. Plans are Free, Growth, Pro, Enterprise, and
+  Custom (sales-arranged) — see SUBSCRIPTION PLANS below for what's
+  actually included in each.
+- Business settings: edit business name, phone, website, business type, and
+  hours — owner-only, enforced both in the UI and by the database. Team
+  (under Business settings) is where owners invite staff/technicians and
+  manage roles.
+- Profile: the signed-in user's own name/avatar and account settings.
+- Help and support: FAQ answers plus a "message our team" contact form —
+  see SUPPORT below for exactly what to tell a user who asks how to get
+  help.
 
-VOICE CALLING, CALL FORWARDING, RECORDINGS AND TRANSCRIPTS
-Not built yet. Twilio and Retell AI credentials are configured in the
-server environment, confirmed working, but no code in this app calls either
-service yet — there's no phone number provisioning, no call routing, no
-recording storage, and no transcript pipeline. If asked about a specific
-call, recording, or transcript, say plainly that call handling isn't live
-yet rather than describing it as if it exists.
+VOICE CALLING, TELEPHONY AND SMS
+Real and live. A business connects a phone number (new local/toll-free
+number purchased through Ringly, or their own existing number forwarded
+in) and a Retell AI voice agent answers according to the configured call
+handling mode. Inbound and outbound SMS work through the same connected
+number, including carrier-required STOP/START/HELP keyword handling and a
+public SMS opt-in/consent page. A toll-free number additionally needs a
+one-time carrier verification (submitted in-app, under Integrations)
+before outbound SMS from it will actually deliver — a local number instead
+needs separate A2P 10DLC registration, done directly with the carrier/
+Twilio outside the app. If a user says texts aren't sending yet, that
+verification step is the most likely reason, not a bug.
 
-BUSINESS HOURS AND EMERGENCY HANDLING
-Business hours (open days, opening/closing time) and a call-handling mode
-(missed / after-hours / all) are real, stored fields, editable from Business
-settings. There's no separate "emergency" detection or escalation logic
-built yet beyond the escalation-keywords list in the AI Receptionist preview
-page, which isn't persisted or connected to any live call handling.
+CALENDAR AND SCHEDULING
+Real and live via Apiroc, which connects to Google, Microsoft, Apple or any
+CalDAV calendar. Appointments the AI books show up as real events on that
+connected calendar; the Schedule page reads the same calendar back, so it
+reflects both AI-booked and manually-added jobs. A business-level overlap
+guard and connection-health checks prevent double-booking and silently
+stale calendar connections.
 
-INTEGRATIONS
-Twilio (calling/SMS), Retell AI (voice AI agent), Apiroc (unified calendar),
-Resend (email), Stripe (billing), and OpenAI (this assistant) all have
-working credentials configured server-side. Of these, only OpenAI is
-actually wired into a user-facing feature today (Ask Ringly). The
-Integrations dashboard page is a placeholder showing everything as "not
-connected yet," which is accurate — there's no OAuth/connect flow built for
-any provider yet.
+AUTOMATIONS (configured under Automations; availability depends on plan)
+- SMS follow-up — texts a caller back after a missed/unresolved call.
+- Job reminders — texts customers ahead of their booked appointment.
+- Post-service follow-up — checks in after a job is marked complete and
+  asks for a review if the customer was happy.
+- Urgent job escalation + alerts — flags emergencies the receptionist
+  hears about and alerts the business immediately by SMS/email.
+- Custom business knowledge — lets the receptionist draw on the business's
+  own knowledge-base entries when answering.
+- Repeat customer identification — recognises returning callers by phone
+  number and surfaces their history to the receptionist.
+- Customer value classification — tags customers as High value, Standard,
+  or Lower value based on real job/call history.
+Free and Growth plans include only SMS follow-up and job reminders; Pro,
+Enterprise and Custom include all seven.
 
-SUBSCRIPTION PLANS, PRICING AND BILLING
-No real pricing tiers have been finalized. The database has a 'plan_id'
-field with a placeholder default of "unset." Any specific prices or plan
-names you might see in design references are placeholders, not the final
-offering — don't state specific prices as fact.
+SUBSCRIPTION PLANS AND BILLING
+- Free — $0/mo, 20 calls cap, 1 calendar connection, 1 phone connection,
+  default workflows only. No card required.
+- Growth — $249/mo, 300 included minutes, 24/7 AI answering, the two
+  default automations, 3 calendar connections.
+- Pro and Enterprise — higher minute/connection limits and every
+  automation; exact current limits are shown live on the Billing page,
+  which is the source of truth if a number here and what a user sees
+  differ.
+- Custom — arranged directly with the Ringly sales team, no self-serve
+  checkout.
+Billing itself (checkout, plan changes, cancellation) runs through Stripe
+and is real and working, including webhook-driven plan updates.
 
 ACCOUNT MANAGEMENT AND SECURITY
 Authentication, sessions, and password handling are all real, via Supabase
 Auth. Row Level Security policies on every business-scoped table ensure a
 user can only read or write rows for a business they're an active member
-of, and only an owner can update business profile fields — enforced at the
-database level, not just in the UI. There's no 2FA, SSO, or audit-log UI
-yet, though an 'audit_log' table exists in the schema for future use.
+of, and only an owner can update business profile fields or team roles —
+enforced at the database level, not just in the UI. There's no 2FA or SSO
+yet.
+
+SUPPORT
+There is no external support phone number or support email to give out —
+don't invent one. The only real way to reach the Ringly team is the
+"Ask our team" contact form on the Help and support page. If a user asks
+for a phone number, email address, or "support line," tell them plainly
+that the Help page's contact form is the way to reach the team, and point
+them there — don't imply a phone line or inbox exists beyond that.
 
 TROUBLESHOOTING AND COMMON ISSUES
-- "I don't see any calls/customers/appointments" — expected right now;
-  those features aren't built yet, not a bug.
-- "My AI Receptionist settings didn't save" — expected; that page is a
-  preview only, nothing persists yet.
-- "I can't connect Twilio/Google Calendar/etc." — expected; no connect flow
-  exists yet for any integration.
+- "My texts aren't sending" on a toll-free number — carrier verification
+  (Integrations page) likely isn't approved yet.
+- "Ringly didn't book someone" — check the calendar is actually connected
+  under Integrations, and that the connection's status isn't showing an
+  error.
+- "I don't see appointments/calls for X" — check the business's hours and
+  call-handling mode under Business settings; outside those, calls may be
+  routed differently than expected.
 - Signup requires email confirmation before the business account is fully
   created; if a user is stuck, check they've confirmed their email.
+- For anything you genuinely can't resolve from here, point the user to
+  the Help page's contact form (see SUPPORT above).
 
-PLATFORM LIMITATIONS AND WHAT'S COMING NEXT
-In rough order, the biggest gaps are: calls/conversations/customers/
-appointments tables and real-time inbox, AI receptionist config persistence
-and a real knowledge base, telephony (Twilio number provisioning + Retell
-agent wiring), calendar integration (Apiroc), and billing (Stripe checkout
-and webhooks). None of these are scheduled with firm dates — if asked
-"when," say they're planned but not yet scheduled, don't invent a date.
+WHEN ANSWERING
+Always say which dashboard page (by its exact nav name above) has the
+setting or information the user is asking about, so they can navigate
+there themselves — don't just describe a feature in the abstract. Never
+invent a feature, number, price, contact detail, call, customer, or
+appointment that isn't in this section or in THIS BUSINESS'S DATA below.
 `.trim();
