@@ -62,6 +62,24 @@ export async function confirmBooking(
     return { error: "Calendar isn't connected." };
   }
 
+  // A busy period (lib/actions/calendar.ts's createBusyPeriod) blocks a
+  // window on the schedule from both the AI and staff's own "Add
+  // appointment" dialog — checked here, in the one place both paths funnel
+  // through, so neither can drift from the other. Overlap means the new
+  // appointment starts before an existing block ends and ends after it
+  // starts — a plain range intersection.
+  const { data: blockingPeriod } = await supabase
+    .from("busy_periods")
+    .select("id")
+    .eq("business_id", input.businessId)
+    .lt("starts_at", input.endsAt)
+    .gt("ends_at", input.startsAt)
+    .limit(1)
+    .maybeSingle();
+  if (blockingPeriod) {
+    return { error: "That time is blocked off on the schedule. Pick another time." };
+  }
+
   let apirocCalendarId: string;
   try {
     const calendars = await listCalendars(connection.apiroc_end_user_account_id);

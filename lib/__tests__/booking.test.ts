@@ -30,6 +30,8 @@ function makeSupabaseMock(results: MockResult[]) {
     builder.insert = vi.fn(chain);
     builder.update = vi.fn(chain);
     builder.eq = vi.fn(chain);
+    builder.lt = vi.fn(chain);
+    builder.gt = vi.fn(chain);
     builder.order = vi.fn(chain);
     builder.limit = vi.fn(chain);
     builder.maybeSingle = vi.fn(() => Promise.resolve(result));
@@ -90,6 +92,7 @@ describe("confirmBooking", () => {
 
     const supabase = makeSupabaseMock([
       { data: CONNECTION_ROW, error: null },
+      { data: null, error: null }, // busy_periods check: no conflict
       { data: { id: "appt-1" }, error: null },
       { data: null, error: null }, // notification insert
     ]);
@@ -107,8 +110,8 @@ describe("confirmBooking", () => {
     });
 
     expect(res).toEqual({ appointmentId: "appt-1", customerId: "cust-1" });
-    // calendar_connections, appointments, notifications
-    expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(3);
+    // calendar_connections, busy_periods, appointments, notifications
+    expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(4);
   });
 
   it("does not insert a notification for a staff booking", async () => {
@@ -126,6 +129,7 @@ describe("confirmBooking", () => {
 
     const supabase = makeSupabaseMock([
       { data: CONNECTION_ROW, error: null },
+      { data: null, error: null }, // busy_periods check: no conflict
       { data: { id: "appt-2" }, error: null },
     ]);
     const { confirmBooking } = await import("@/lib/booking");
@@ -140,8 +144,8 @@ describe("confirmBooking", () => {
     });
 
     expect(res).toEqual({ appointmentId: "appt-2", customerId: "cust-1" });
-    // Only calendar_connections + appointments — no notification insert.
-    expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(2);
+    // calendar_connections, busy_periods, appointments — no notification insert.
+    expect((supabase as { from: ReturnType<typeof vi.fn> }).from).toHaveBeenCalledTimes(3);
   });
 
   it("finds or creates the customer with markActive, for both staff and ringly bookings", async () => {
@@ -159,6 +163,7 @@ describe("confirmBooking", () => {
 
     const supabase = makeSupabaseMock([
       { data: CONNECTION_ROW, error: null },
+      { data: null, error: null }, // busy_periods check: no conflict
       { data: { id: "appt-3" }, error: null },
     ]);
     const { confirmBooking } = await import("@/lib/booking");
@@ -198,7 +203,10 @@ describe("confirmBooking", () => {
       serverUrl: null,
     });
 
-    const supabase = makeSupabaseMock([{ data: CONNECTION_ROW, error: null }]);
+    const supabase = makeSupabaseMock([
+      { data: CONNECTION_ROW, error: null },
+      { data: null, error: null }, // busy_periods check: no conflict
+    ]);
     const { confirmBooking } = await import("@/lib/booking");
 
     const res = await confirmBooking(supabase, {
@@ -213,7 +221,7 @@ describe("confirmBooking", () => {
     expect(res).toEqual({ error: "Couldn't create the appointment on the calendar. Try again." });
     expect(mocks.getEndUserAccount).toHaveBeenCalledWith("enduser-1");
     const fromMock = (supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
-    const updateCall = fromMock.mock.results[1].value as { update: ReturnType<typeof vi.fn> };
+    const updateCall = fromMock.mock.results[2].value as { update: ReturnType<typeof vi.fn> };
     expect(updateCall.update).toHaveBeenCalledWith(
       expect.objectContaining({ status: "error" }),
     );
@@ -234,7 +242,10 @@ describe("confirmBooking", () => {
       serverUrl: null,
     });
 
-    const supabase = makeSupabaseMock([{ data: CONNECTION_ROW, error: null }]);
+    const supabase = makeSupabaseMock([
+      { data: CONNECTION_ROW, error: null },
+      { data: null, error: null }, // busy_periods check: no conflict
+    ]);
     const { confirmBooking } = await import("@/lib/booking");
 
     await confirmBooking(supabase, {
@@ -247,9 +258,9 @@ describe("confirmBooking", () => {
     });
 
     const fromMock = (supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
-    // Only the calendar_connections lookup — the account is still ACTIVE,
-    // so no error-marking update should have been issued.
-    expect(fromMock).toHaveBeenCalledTimes(1);
+    // calendar_connections lookup + busy_periods check — the account is
+    // still ACTIVE, so no error-marking update should have been issued.
+    expect(fromMock).toHaveBeenCalledTimes(2);
   });
 
   it("deletes the just-created calendar event and reports a clear error on a real double-booking", async () => {
@@ -267,6 +278,7 @@ describe("confirmBooking", () => {
 
     const supabase = makeSupabaseMock([
       { data: CONNECTION_ROW, error: null },
+      { data: null, error: null }, // busy_periods check: no conflict
       // appointments_no_overlapping_confirmed (migration 0018) rejected the
       // insert — isSlotFree's check-then-act race let two bookings through.
       { data: null, error: { code: "23P01", message: "exclusion violation" } },
@@ -284,6 +296,28 @@ describe("confirmBooking", () => {
 
     expect(res).toEqual({ error: "That slot was just booked by someone else. Pick another time." });
     expect(mocks.deleteEvent).toHaveBeenCalledWith("enduser-1", "cal-1", "event-1");
+  });
+
+  it("rejects a booking that overlaps a busy period, before touching the calendar provider", async () => {
+    const mocks = await setup();
+    const supabase = makeSupabaseMock([
+      { data: CONNECTION_ROW, error: null },
+      { data: { id: "busy-1" }, error: null }, // busy_periods check: conflict found
+    ]);
+    const { confirmBooking } = await import("@/lib/booking");
+
+    const res = await confirmBooking(supabase, {
+      businessId: "biz-1",
+      customerName: "Jordan Lee",
+      startsAt: "2026-02-01T15:00:00.000Z",
+      endsAt: "2026-02-01T15:30:00.000Z",
+      timeZone: "UTC",
+      bookedBy: "staff",
+    });
+
+    expect(res).toEqual({ error: "That time is blocked off on the schedule. Pick another time." });
+    expect(mocks.listCalendars).not.toHaveBeenCalled();
+    expect(mocks.createEvent).not.toHaveBeenCalled();
   });
 });
 

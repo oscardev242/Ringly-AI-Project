@@ -409,3 +409,107 @@ export async function markAppointmentCompleted(appointmentId: string): Promise<A
   revalidatePath("/calendar");
   return undefined;
 }
+
+export type BusyPeriod = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  label: string | null;
+};
+
+// Reads busy periods the same way getWeekEvents reads calendar events — by
+// time range, for the signed-in business only (RLS narrows this further to
+// an active member regardless).
+export async function listBusyPeriods(
+  startDateTime: string,
+  endDateTime: string,
+): Promise<BusyPeriod[] | { error: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("busy_periods")
+    .select("id, starts_at, ends_at, label")
+    .eq("business_id", membership.businessId)
+    .lt("starts_at", endDateTime)
+    .gt("ends_at", startDateTime)
+    .order("starts_at", { ascending: true });
+
+  if (error) {
+    console.error("[listBusyPeriods] query failed:", error);
+    return { error: "Couldn't load blocked time." };
+  }
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    label: row.label,
+  }));
+}
+
+export type CreateBusyPeriodInput = {
+  startsAt: string;
+  endsAt: string;
+  label?: string;
+};
+
+// Staff-or-owner only, same sensitivity as booking/cancelling an
+// appointment — enforced both here and by RLS (the insert policy on
+// busy_periods), so a direct API call can't bypass the role check either.
+export async function createBusyPeriod(
+  input: CreateBusyPeriodInput,
+): Promise<{ error: string } | { id: string }> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+  if (membership.role !== "owner" && membership.role !== "staff") {
+    return { error: "Only staff and owners can block off time." };
+  }
+  if (new Date(input.endsAt) <= new Date(input.startsAt)) {
+    return { error: "End time must be after the start time." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("busy_periods")
+    .insert({
+      business_id: membership.businessId,
+      starts_at: input.startsAt,
+      ends_at: input.endsAt,
+      label: input.label?.trim() || null,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    console.error("[createBusyPeriod] insert failed:", error);
+    // 23P01 = exclusion_violation — busy_periods_no_overlap (migration 0020)
+    // caught two blocks for the same business overlapping.
+    if (error?.code === "23P01") {
+      return { error: "That overlaps a block you've already added." };
+    }
+    return { error: "Couldn't block off that time. Try again." };
+  }
+
+  revalidatePath("/calendar");
+  return { id: data.id };
+}
+
+export async function deleteBusyPeriod(id: string): Promise<ActionState> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { error: "Not signed in." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("busy_periods")
+    .delete()
+    .eq("id", id)
+    .eq("business_id", membership.businessId);
+
+  if (error) {
+    console.error("[deleteBusyPeriod] delete failed:", error);
+    return { error: "Couldn't remove that block. Try again." };
+  }
+  revalidatePath("/calendar");
+  return undefined;
+}

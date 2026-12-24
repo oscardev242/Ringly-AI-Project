@@ -896,6 +896,27 @@
   background: var(--lav);
   box-shadow: inset 0 0 0 1px #bfaaf2;
 }
+.ringly-app .ev.busy {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--page),
+    var(--page) 6px,
+    var(--line) 6px,
+    var(--line) 12px
+  );
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ringly-app .key.busy::before {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--page),
+    var(--page) 3px,
+    var(--line) 3px,
+    var(--line) 6px
+  );
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 
 /* charts */
 .ringly-app .bars {

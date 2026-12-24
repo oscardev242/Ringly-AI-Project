@@ -153,10 +153,15 @@ function makeSupabaseMock(resultsByTable: Record<string, MockResult[]>) {
     const builder: Record<string, unknown> = {};
     const chain = () => builder;
     builder.select = vi.fn(chain);
+    builder.insert = vi.fn(chain);
+    builder.delete = vi.fn(chain);
     builder.eq = vi.fn(chain);
+    builder.lt = vi.fn(chain);
+    builder.gt = vi.fn(chain);
     builder.order = vi.fn(chain);
     builder.limit = vi.fn(chain);
     builder.maybeSingle = vi.fn(() => Promise.resolve(result));
+    builder.single = vi.fn(() => Promise.resolve(result));
     // A query with no .maybeSingle()/.single() call (the plain "list rows"
     // queries here) resolves off the thenable itself, same as the real
     // supabase-js query builder.
@@ -214,5 +219,120 @@ describe("getWeekEvents", () => {
       expect.objectContaining({ id: "evt-staff", appointmentId: "appt-staff", bookedByRingly: false }),
       expect.objectContaining({ id: "evt-ringly", appointmentId: "appt-ringly", bookedByRingly: true }),
     ]);
+  });
+});
+
+describe("busy periods", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("listBusyPeriods maps rows to camelCase for the signed-in business", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
+    const supabase = makeSupabaseMock({
+      busy_periods: [
+        {
+          data: [
+            { id: "busy-1", starts_at: "2026-02-01T12:00:00Z", ends_at: "2026-02-01T13:00:00Z", label: "Lunch" },
+          ],
+          error: null,
+        },
+      ],
+    });
+    mocks.createClient.mockResolvedValue(supabase);
+
+    const { listBusyPeriods } = await import("@/lib/actions/calendar");
+    const res = await listBusyPeriods("2026-02-01T00:00:00Z", "2026-02-08T00:00:00Z");
+
+    expect(res).toEqual([
+      { id: "busy-1", startsAt: "2026-02-01T12:00:00Z", endsAt: "2026-02-01T13:00:00Z", label: "Lunch" },
+    ]);
+  });
+
+  it("listBusyPeriods rejects when not signed in", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(null);
+
+    const { listBusyPeriods } = await import("@/lib/actions/calendar");
+    const res = await listBusyPeriods("2026-02-01T00:00:00Z", "2026-02-08T00:00:00Z");
+
+    expect(res).toEqual({ error: "Not signed in." });
+  });
+
+  it("createBusyPeriod rejects a technician — only staff/owner can block time", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue({ ...STAFF_MEMBERSHIP, role: "technician" as never });
+
+    const { createBusyPeriod } = await import("@/lib/actions/calendar");
+    const res = await createBusyPeriod({
+      startsAt: "2026-02-01T12:00:00Z",
+      endsAt: "2026-02-01T13:00:00Z",
+    });
+
+    expect(res).toEqual({ error: "Only staff and owners can block off time." });
+  });
+
+  it("createBusyPeriod rejects an end time that isn't after the start time", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
+
+    const { createBusyPeriod } = await import("@/lib/actions/calendar");
+    const res = await createBusyPeriod({
+      startsAt: "2026-02-01T13:00:00Z",
+      endsAt: "2026-02-01T12:00:00Z",
+    });
+
+    expect(res).toEqual({ error: "End time must be after the start time." });
+  });
+
+  it("createBusyPeriod reports a clear error when it overlaps an existing block", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
+    const supabase = makeSupabaseMock({
+      busy_periods: [
+        // 23P01 = exclusion_violation — busy_periods_no_overlap (migration 0020).
+        { data: null, error: { code: "23P01", message: "exclusion violation" } },
+      ],
+    });
+    mocks.createClient.mockResolvedValue(supabase);
+
+    const { createBusyPeriod } = await import("@/lib/actions/calendar");
+    const res = await createBusyPeriod({
+      startsAt: "2026-02-01T12:00:00Z",
+      endsAt: "2026-02-01T13:00:00Z",
+    });
+
+    expect(res).toEqual({ error: "That overlaps a block you've already added." });
+  });
+
+  it("createBusyPeriod succeeds for staff with a valid range", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
+    const supabase = makeSupabaseMock({
+      busy_periods: [{ data: { id: "busy-2" }, error: null }],
+    });
+    mocks.createClient.mockResolvedValue(supabase);
+
+    const { createBusyPeriod } = await import("@/lib/actions/calendar");
+    const res = await createBusyPeriod({
+      startsAt: "2026-02-01T12:00:00Z",
+      endsAt: "2026-02-01T13:00:00Z",
+      label: "Lunch",
+    });
+
+    expect(res).toEqual({ id: "busy-2" });
+  });
+
+  it("deleteBusyPeriod scopes the delete to the signed-in business", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF_MEMBERSHIP);
+    const supabase = makeSupabaseMock({ busy_periods: [{ data: null, error: null }] });
+    mocks.createClient.mockResolvedValue(supabase);
+
+    const { deleteBusyPeriod } = await import("@/lib/actions/calendar");
+    const res = await deleteBusyPeriod("busy-1");
+
+    expect(res).toBeUndefined();
+    const fromMock = (supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
+    expect(fromMock).toHaveBeenCalledWith("busy_periods");
   });
 });

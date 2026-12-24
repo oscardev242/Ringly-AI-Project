@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from "react";
 import { CalendarConnectionsSlideshow } from "./calendar-connect";
 import { CalendarGrid } from "./calendar-client";
-import { AddAppointmentDialog } from "./add-appointment-dialog";
+import { SlotDialog, type SlotDialogMode } from "./slot-dialog";
 import type { PlanId } from "@/lib/plans";
 
 export function ScheduleFrame({
@@ -23,11 +23,17 @@ export function ScheduleFrame({
 }) {
   const [isConnected, setIsConnected] = useState(initialHasConnectedCalendar);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<SlotDialogMode>("both");
   const [dialogDate, setDialogDate] = useState(() => new Date());
   const [dialogHour, setDialogHour] = useState(10);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  function openDialog(date?: Date, hour?: number) {
+  // A click on an empty grid slot hasn't said what the user wants yet, so it
+  // opens with both tabs ("both"). The header's own "Add appointment" and
+  // "Block time" buttons have already answered that question, so each opens
+  // straight into its own tab with no tab switcher.
+  function openDialog(mode: SlotDialogMode, date?: Date, hour?: number) {
+    setDialogMode(mode);
     setDialogDate(date ?? new Date());
     setDialogHour(hour ?? 10);
     setDialogOpen(true);
@@ -44,7 +50,16 @@ export function ScheduleFrame({
             type="button"
             disabled={!isConnected}
             title={isConnected ? undefined : "Connect a calendar first"}
-            onClick={() => openDialog()}
+            onClick={() => openDialog("block")}
+          >
+            Block time
+          </button>
+          <button
+            className="btn soft"
+            type="button"
+            disabled={!isConnected}
+            title={isConnected ? undefined : "Connect a calendar first"}
+            onClick={() => openDialog("appointment")}
           >
             Add appointment
           </button>
@@ -62,16 +77,21 @@ export function ScheduleFrame({
         />
       </section>
 
-      <CalendarGrid refreshKey={refreshKey} onSlotClick={isConnected ? openDialog : undefined} timezone={timezone} />
+      <CalendarGrid
+        refreshKey={refreshKey}
+        onSlotClick={isConnected ? (date, hour) => openDialog("both", date, hour) : undefined}
+        timezone={timezone}
+      />
 
-      <AddAppointmentDialog
+      <SlotDialog
         open={dialogOpen}
+        mode={dialogMode}
         defaultDate={dialogDate}
         defaultHour={dialogHour}
         businessName={businessName}
         timezone={timezone}
         onClose={() => setDialogOpen(false)}
-        onBooked={() => setRefreshKey((k) => k + 1)}
+        onSaved={() => setRefreshKey((k) => k + 1)}
       />
     </div>
   );

@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { cancelAppointment, getWeekEvents, markAppointmentCompleted, type WeekEvent } from "@/lib/actions/calendar";
+import {
+  cancelAppointment,
+  deleteBusyPeriod,
+  getWeekEvents,
+  listBusyPeriods,
+  markAppointmentCompleted,
+  type BusyPeriod,
+  type WeekEvent,
+} from "@/lib/actions/calendar";
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -66,13 +74,17 @@ export function CalendarGrid({
   const thisWeek = useMemo(() => startOfWeek(new Date()), []);
   const [weekStart, setWeekStart] = useState(thisWeek);
   const [events, setEvents] = useState<WeekEvent[]>([]);
+  const [busyPeriods, setBusyPeriods] = useState<BusyPeriod[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedBusyId, setSelectedBusyId] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [removingBlock, setRemovingBlock] = useState(false);
+  const [removeBlockError, setRemoveBlockError] = useState<string | null>(null);
   const [internalRefreshKey, setInternalRefreshKey] = useState(0);
 
   // Adjusting state during render (not in an effect) when a prop/state the
@@ -115,6 +127,10 @@ export function CalendarGrid({
         }
       },
     );
+    listBusyPeriods(rangeStart.toISOString(), rangeEnd.toISOString()).then((result) => {
+      if (cancelled) return;
+      setBusyPeriods(Array.isArray(result) ? result : []);
+    });
     return () => {
       cancelled = true;
     };
@@ -147,7 +163,22 @@ export function CalendarGrid({
     setInternalRefreshKey((k) => k + 1);
   }
 
+  async function handleRemoveBlock(id: string) {
+    if (!confirm("Remove this blocked time? Jobs can be booked into it again.")) return;
+    setRemovingBlock(true);
+    setRemoveBlockError(null);
+    const result = await deleteBusyPeriod(id);
+    setRemovingBlock(false);
+    if (result && "error" in result) {
+      setRemoveBlockError(result.error);
+      return;
+    }
+    setSelectedBusyId(null);
+    setInternalRefreshKey((k) => k + 1);
+  }
+
   const selectedEvent = events.find((e) => e.id === selectedEventId) ?? null;
+  const selectedBusyPeriod = busyPeriods.find((b) => b.id === selectedBusyId) ?? null;
 
   function shiftWeek(byDays: number) {
     setWeekStart((w) => {
@@ -170,6 +201,20 @@ export function CalendarGrid({
     }
     return byDay;
   }, [events, days]);
+
+  const busyByDay = useMemo(() => {
+    const byDay: BusyPeriod[][] = days.map(() => []);
+    for (const b of busyPeriods) {
+      const start = new Date(b.startsAt);
+      for (let i = 0; i < days.length; i++) {
+        if (sameDay(start, days[i].date)) {
+          byDay[i].push(b);
+          break;
+        }
+      }
+    }
+    return byDay;
+  }, [busyPeriods, days]);
 
   return (
     <section className="card">
@@ -206,6 +251,7 @@ export function CalendarGrid({
         <div className="row" style={{ gap: 18 }}>
           <span className="key">Booked by AI receptionist</span>
           <span className="key s">Added manually</span>
+          <span className="key busy">Blocked</span>
         </div>
       </div>
 
@@ -244,6 +290,33 @@ export function CalendarGrid({
                   <div className="slot" key={h} />
                 ),
               )}
+              {busyByDay[dayIndex].map((b) => {
+                const start = new Date(b.startsAt);
+                const end = new Date(b.endsAt);
+                const startHour = start.getHours() + start.getMinutes() / 60;
+                const endHour = end.getHours() + end.getMinutes() / 60;
+                const clampedStart = Math.max(startHour, GRID_START_HOUR);
+                const clampedEnd = Math.min(endHour, GRID_END_HOUR);
+                if (clampedEnd <= clampedStart) return null;
+                const top = (clampedStart - GRID_START_HOUR) * ROW_HEIGHT;
+                const height = Math.max((clampedEnd - clampedStart) * ROW_HEIGHT, MIN_EVENT_HEIGHT);
+                return (
+                  <div
+                    key={b.id}
+                    className="ev busy"
+                    style={{ top, height, cursor: "pointer" }}
+                    title={`${b.label || "Blocked"} — click to remove`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedBusyId(b.id)}
+                  >
+                    <b>{b.label || "Blocked"}</b>
+                    <span>
+                      {formatEventTime(start)}–{formatEventTime(end)}
+                    </span>
+                  </div>
+                );
+              })}
               {eventsByDay[dayIndex].map((ev) => {
                 const start = new Date(ev.startsAt);
                 const end = new Date(ev.endsAt);
@@ -319,6 +392,36 @@ export function CalendarGrid({
               {cancelling ? "Removing…" : "Remove from calendar"}
             </button>
             <button type="button" className="btn soft" onClick={() => setSelectedEventId(null)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+      {selectedBusyPeriod && (
+        <div className="conn" style={{ marginTop: 14 }}>
+          <div>
+            <b>{selectedBusyPeriod.label || "Blocked"}</b>
+            <br />
+            <span className="sub">
+              {formatEventTime(new Date(selectedBusyPeriod.startsAt))}–
+              {formatEventTime(new Date(selectedBusyPeriod.endsAt))}
+            </span>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            {removeBlockError && (
+              <p className="err" role="alert" style={{ margin: 0 }}>
+                {removeBlockError}
+              </p>
+            )}
+            <button
+              type="button"
+              className="btn soft"
+              disabled={removingBlock}
+              onClick={() => handleRemoveBlock(selectedBusyPeriod.id)}
+            >
+              {removingBlock ? "Removing…" : "Remove block"}
+            </button>
+            <button type="button" className="btn soft" onClick={() => setSelectedBusyId(null)}>
               Close
             </button>
           </div>
