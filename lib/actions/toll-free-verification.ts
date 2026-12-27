@@ -36,12 +36,54 @@ export type TollFreeVerificationView = {
     consentFormUrl: string;
     consentWordingSnapshot: string | null;
   };
+  // Best-known values for every field the form asks for, so the owner only
+  // has to review and correct rather than type from a blank form: on a
+  // first-ever submission these come from the business's own profile
+  // (already entered at signup / in Settings / Business knowledge); on a
+  // resubmission they're exactly what was last sent to Twilio, so fixing a
+  // rejection only means editing the one field that was actually wrong.
+  prefill: SubmitVerificationInput;
 };
 
 // Reads this number's verification row, and — if it's still pending — does
 // a live Twilio status check first, same pattern as getPhoneStatus /
 // getRetellConnectionStatus elsewhere in this app (no webhook backs this
 // status; Twilio approval happens asynchronously on their side).
+// First-ever submission has no prior answers to fall back on, so this pulls
+// together everything the business has already told Ringly elsewhere
+// (Settings, Business knowledge, the account's own name/email) into the
+// same shape the form needs — the owner only has to add the handful of
+// fields Ringly genuinely has no source for yet (street/city/state/ZIP,
+// last name if it predates last_name being captured at signup).
+async function buildProfilePrefill(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  businessId: string,
+): Promise<SubmitVerificationInput> {
+  const [{ data: user }, { data: business }, { data: knowledge }] = await Promise.all([
+    supabase.auth.getUser().then((r) => ({ data: r.data.user })),
+    supabase.from("businesses").select("name, phone, website").eq("id", businessId).maybeSingle(),
+    supabase.from("business_knowledge").select("address, suburb").eq("business_id", businessId).maybeSingle(),
+  ]);
+
+  const businessName = business?.name ?? "";
+
+  return {
+    businessName,
+    businessStreetAddress: knowledge?.address ?? "",
+    businessCity: knowledge?.suburb ?? "",
+    businessStateRegion: "",
+    businessPostalCode: "",
+    website: business?.website ?? "",
+    useCaseSummary: businessName
+      ? `Appointment confirmations, job reminders, and service updates sent to ${businessName}'s customers who have opted in.`
+      : "",
+    contactFirstName: (user?.user_metadata?.first_name as string | undefined) ?? "",
+    contactLastName: (user?.user_metadata?.last_name as string | undefined) ?? "",
+    contactEmail: user?.email ?? "",
+    contactPhone: business?.phone ?? "",
+  };
+}
+
 export async function getVerificationStatus(
   phoneConnectionId: string,
 ): Promise<TollFreeVerificationView | { error: string }> {
@@ -54,14 +96,15 @@ export async function getVerificationStatus(
   const { data: row } = await supabase
     .from("toll_free_verifications")
     .select(
-      "status, rejection_reason, submitted_at, twilio_verification_sid, privacy_policy_url, terms_url, consent_wording_snapshot",
+      "status, rejection_reason, submitted_at, twilio_verification_sid, privacy_policy_url, terms_url, consent_wording_snapshot, business_name, business_street_address, business_city, business_state_region, business_postal_code, website, use_case_summary, contact_first_name, contact_last_name, contact_email, contact_phone",
     )
     .eq("phone_connection_id", phoneConnectionId)
     .eq("business_id", membership.businessId)
     .maybeSingle();
 
   if (!row) {
-    return { status: "not_submitted", rejectionReason: null, submittedAt: null, evidence };
+    const prefill = await buildProfilePrefill(supabase, membership.businessId);
+    return { status: "not_submitted", rejectionReason: null, submittedAt: null, evidence, prefill };
   }
 
   const rowEvidence = {
@@ -71,6 +114,23 @@ export async function getVerificationStatus(
     // like the wording snapshot below, so always reflect the current URL.
     consentFormUrl: evidence.consentFormUrl,
     consentWordingSnapshot: row.consent_wording_snapshot ?? evidence.consentWordingSnapshot,
+  };
+
+  // Resubmitting after a rejection: prefill with exactly what was sent last
+  // time, not a blank form — fixing a rejection should mean correcting the
+  // one field Twilio flagged, not retyping all eleven from scratch.
+  const prefill: SubmitVerificationInput = {
+    businessName: row.business_name ?? "",
+    businessStreetAddress: row.business_street_address ?? "",
+    businessCity: row.business_city ?? "",
+    businessStateRegion: row.business_state_region ?? "",
+    businessPostalCode: row.business_postal_code ?? "",
+    website: row.website ?? "",
+    useCaseSummary: row.use_case_summary ?? "",
+    contactFirstName: row.contact_first_name ?? "",
+    contactLastName: row.contact_last_name ?? "",
+    contactEmail: row.contact_email ?? "",
+    contactPhone: row.contact_phone ?? "",
   };
 
   if (row.status === "pending" && row.twilio_verification_sid) {
@@ -87,6 +147,7 @@ export async function getVerificationStatus(
           rejectionReason: live.rejectionReason,
           submittedAt: row.submitted_at,
           evidence: rowEvidence,
+          prefill,
         };
       }
     } catch (err) {
@@ -100,6 +161,7 @@ export async function getVerificationStatus(
     rejectionReason: row.rejection_reason,
     submittedAt: row.submitted_at,
     evidence: rowEvidence,
+    prefill,
   };
 }
 

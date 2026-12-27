@@ -52,6 +52,7 @@ export async function signUp(
   formData: FormData,
 ): Promise<ActionState> {
   const firstName = String(formData.get("firstName") || "").trim();
+  const lastName = String(formData.get("lastName") || "").trim();
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
   const businessName = String(formData.get("businessName") || "").trim();
@@ -103,7 +104,7 @@ export async function signUp(
     email,
     password,
     options: {
-      data: { first_name: firstName },
+      data: { first_name: firstName, last_name: lastName },
       emailRedirectTo,
     },
   });
@@ -115,6 +116,18 @@ export async function signUp(
           ? "An account with this email already exists."
           : "Couldn't create your account. Please try again.",
     };
+  }
+
+  // An invited staff member joins the business they were invited to, not
+  // whichever plan the signup form happened to be set to — checked before
+  // any plan-specific branch below, which would otherwise provision a
+  // brand-new (and for Free, immediately-live) business for them instead.
+  const wasInvitedEarly = await activateInviteIfPending(email, signUpData.user.id);
+  if (wasInvitedEarly) {
+    if (!signUpData.session) {
+      redirect("/signup/check-email");
+    }
+    redirect("/overview");
   }
 
   if (planId === "custom") {
@@ -174,14 +187,8 @@ export async function signUp(
     redirect("/signup/check-email");
   }
 
-  // Confirmation wasn't required, so signUp() above already gave this
-  // request a real session for the new user.
-  const wasInvited = await activateInviteIfPending(email, signUpData.user.id);
-  if (wasInvited) {
-    redirect("/overview");
-  }
-
-  // A fresh business, not an invited staff member — plan-first means no
+  // A fresh business, not an invited staff member (already handled above) —
+  // plan-first means no
   // business gets created until Stripe confirms payment (see the webhook
   // at app/api/webhooks/stripe/route.ts).
   try {
@@ -207,10 +214,28 @@ export async function requestPasswordReset(
   // Always behave the same whether or not the account exists, so this can't
   // be used to probe which emails are registered.
   await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/auth/callback?next=/settings/team`,
+    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/auth/callback?next=/reset-password`,
   });
 
   return undefined;
+}
+
+export async function updatePassword(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const password = String(formData.get("password") || "");
+  if (password.length < 8 || !/\d/.test(password)) {
+    return { error: "Use at least 8 characters, including a number." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { error: "Couldn't update your password. Request a new reset link and try again." };
+  }
+
+  redirect("/overview");
 }
 
 export async function signInWithGoogle() {

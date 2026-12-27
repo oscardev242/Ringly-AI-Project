@@ -5,56 +5,18 @@ import { getRetellConnectionStatus } from "@/lib/actions/retell-connection";
 import { listBusinessPhoneConnections } from "@/lib/actions/phone-connections";
 import { getForwardingSetup } from "@/lib/actions/phone-forwarding";
 import { listBusinessAgents } from "@/lib/actions/agents";
-import { PhoneConnectPanel } from "./phone-connect";
-import { RetellConnectionCard } from "./retell-connection-card";
+import { SetupHero } from "./setup-hero";
+import { ConnectionsList } from "./connections-list";
 import { PhoneNumbersPanel } from "./phone-numbers";
 import { ExistingNumberForwardingPanel } from "./existing-number-forwarding";
 
 // See overview/page.tsx — per-page opt-out needed alongside the layout's.
 export const instant = false;
 
-function Connection({
-  label,
-  detail,
-  connected,
-  manageHref,
-}: {
-  label: string;
-  detail: string;
-  connected: boolean;
-  manageHref?: string;
-}) {
-  return (
-    <div className="conn">
-      <span className="ico" aria-hidden="true">
-        •
-      </span>
-      <div>
-        <b>{label}</b>
-        <br />
-        <span className="sub">{detail}</span>
-      </div>
-      <div className="row">
-        {connected ? (
-          <span className="chip ok">Connected</span>
-        ) : manageHref ? (
-          <a className="btn soft" href={manageHref}>
-            Connect
-          </a>
-        ) : (
-          <button className="btn soft" type="button" disabled>
-            Connect
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default async function IntegrationsPage() {
   const membership = await getCurrentMembership();
   let calendarConnected = false;
-  let calendarDetail = "Ringly can't offer times until this is connected";
+  let calendarDetail = "Not connected";
   const phoneStatusResult = await getPhoneStatus();
   const phoneStatus =
     "error" in phoneStatusResult
@@ -75,6 +37,7 @@ export default async function IntegrationsPage() {
   const connections = "error" in connectionsResult ? [] : connectionsResult;
   const agents = "error" in agentsResult ? [] : agentsResult;
   const forwardingSetup = "error" in forwardingResult ? { businessPhone: null, targets: [] } : forwardingResult;
+  const forwardingStarted = forwardingSetup.targets.some((t) => t.forwardingRequestedAt || t.forwardingVerifiedAt);
 
   if (membership) {
     const supabase = await createClient();
@@ -99,49 +62,29 @@ export default async function IntegrationsPage() {
       <div className="top">
         <div>
           <h1>Integrations</h1>
-          <p className="sub">
-            The numbers, inboxes and calendars Ringly works with.
-          </p>
+          <p className="sub">The numbers, inboxes and calendars Ringly works with.</p>
         </div>
       </div>
-      <div className="g2">
-        <RetellConnectionCard initial={retellStatus} />
-        <ExistingNumberForwardingPanel setup={forwardingSetup} />
-        <section className="card">
-          <h2>Phone and text</h2>
-          <PhoneConnectPanel status={phoneStatus} />
-        </section>
+
+      <div className="stack">
+        <SetupHero phoneStatus={phoneStatus} calendarConnected={calendarConnected} />
+
+        <ConnectionsList
+          phoneStatus={phoneStatus}
+          forwardingStarted={forwardingStarted}
+          calendarConnected={calendarConnected}
+          calendarDetail={calendarDetail}
+          retellStatus={retellStatus}
+        />
+
+        {forwardingSetup.targets.length > 0 && (
+          <section className="card" id="existing-number">
+            <h2>Use your existing number</h2>
+            <ExistingNumberForwardingPanel setup={forwardingSetup} />
+          </section>
+        )}
+
         <PhoneNumbersPanel initialConnections={connections} agents={agents} />
-        <section className="card">
-          <h2>Email inboxes</h2>
-          <div className="rows">
-            <Connection
-              label="Gmail"
-              detail="Read and reply from your own address"
-              connected={false}
-            />
-            <Connection
-              label="Outlook"
-              detail="Read and reply from your own address"
-              connected={false}
-            />
-          </div>
-        </section>
-        <section className="card">
-          <h2>Calendar</h2>
-          <div className="rows">
-            <Connection
-              label="Calendar"
-              detail={calendarDetail}
-              connected={calendarConnected}
-              manageHref="/calendar"
-            />
-          </div>
-        </section>
-        <section className="card hero">
-          <h2>Is everything connected?</h2>
-          <p>Not yet — connect a number and calendar so Ringly can pick up.</p>
-        </section>
       </div>
     </div>
   );

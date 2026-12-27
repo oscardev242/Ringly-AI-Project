@@ -984,6 +984,79 @@
 .ringly-app .hero .big {
   color: #fff;
 }
+.ringly-app .setup-hero-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.ringly-app .setup-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.ringly-app .setup-step {
+  border-radius: 16px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ringly-app .setup-step h3 {
+  color: #fff;
+  margin: 0;
+}
+.ringly-app .setup-step p {
+  margin: 0;
+  color: inherit;
+  font-size: 14.5px;
+}
+.ringly-app .setup-step.next {
+  background: #fff;
+}
+.ringly-app .setup-step.next h3 {
+  color: var(--ink);
+}
+.ringly-app .setup-step.next p {
+  color: var(--muted);
+}
+.ringly-app .step-badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  flex: none;
+}
+.ringly-app .setup-step.next .step-badge {
+  background: var(--violet);
+}
+/* On the purple (not-yet-reached/current but still purple) steps, a soft
+   button has no white card to sit on, so it becomes a ghost outline instead
+   of the usual white pill — matches the design's steps 2/3 buttons. */
+.ringly-app .setup-step .btn.soft {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+.ringly-app .setup-step .btn.soft:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.ringly-app .setup-step.next .btn.soft {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.ringly-app .setup-step.next .btn.soft:hover {
+  background: var(--lav);
+}
 
 /* integrations / notifications */
 .ringly-app .conn {

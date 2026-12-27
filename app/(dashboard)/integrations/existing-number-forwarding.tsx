@@ -29,15 +29,11 @@ export function ExistingNumberForwardingPanel({ setup }: { setup: ForwardingSetu
 
   const target = setup.targets.find((t) => t.phoneConnectionId === targetId) ?? null;
 
+  // The "All connections" row above already says "Needs a Ringly number
+  // first" when this is empty — nothing more to render here until that's
+  // no longer true.
   if (setup.targets.length === 0) {
-    return (
-      <section className="card">
-        <h2>Use your existing number</h2>
-        <p className="sub">
-          Get a Ringly number first (below), then come back here to forward your current business number to it.
-        </p>
-      </section>
-    );
+    return null;
   }
 
   function handleStart() {
@@ -71,8 +67,7 @@ export function ExistingNumberForwardingPanel({ setup }: { setup: ForwardingSetu
   const hasRequested = requested[targetId];
 
   return (
-    <section className="card">
-      <h2>Use your existing number</h2>
+    <>
       <p className="sub" style={{ marginBottom: 14 }}>
         Keep your current public number and forward incoming calls to a Ringly number — customers keep dialing the
         number they already have.
@@ -148,6 +143,6 @@ export function ExistingNumberForwardingPanel({ setup }: { setup: ForwardingSetu
           {error}
         </p>
       )}
-    </section>
+    </>
   );
 }

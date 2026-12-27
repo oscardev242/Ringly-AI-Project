@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentMembership } from "@/lib/current-business";
 import { InviteForm } from "./invite-form";
 
@@ -13,6 +14,24 @@ export default async function TeamPage() {
     .from("business_members")
     .select("id, invited_email, role, status, user_id")
     .eq("business_id", membership?.businessId ?? "");
+
+  // Only the owner's row is ever missing invited_email (it's created
+  // directly at business provisioning, not via the invite flow below) — look
+  // those up by id so every row shows an email, for every viewer, not just
+  // when the owner is viewing their own row.
+  const idsNeedingEmail = (members ?? [])
+    .filter((m) => !m.invited_email && m.user_id)
+    .map((m) => m.user_id as string);
+  const emailById = new Map<string, string>();
+  if (idsNeedingEmail.length) {
+    const admin = createAdminClient();
+    const results = await Promise.all(
+      idsNeedingEmail.map((id) => admin.auth.admin.getUserById(id)),
+    );
+    results.forEach((r, i) => {
+      if (r.data.user?.email) emailById.set(idsNeedingEmail[i], r.data.user.email);
+    });
+  }
 
   return (
     <div className="frame">
@@ -34,7 +53,7 @@ export default async function TeamPage() {
           <ul className="rows" style={{ marginTop: 16 }}>
             {members?.map((m) => (
               <li key={m.id} className="split">
-                <span>{m.invited_email ?? m.user_id}</span>
+                <span>{m.invited_email ?? (m.user_id ? emailById.get(m.user_id) : null) ?? m.user_id}</span>
                 <span className="chip">
                   {m.role} · {m.status}
                 </span>

@@ -14,6 +14,7 @@ import {
   type TollFreeVerificationView,
 } from "@/lib/actions/toll-free-verification";
 import type { BusinessAgentRow } from "@/lib/actions/agents";
+import { NumberSearchPanel } from "./phone-connect";
 
 const STATUS_LABEL: Record<TollFreeVerificationView["status"], string> = {
   not_submitted: "Not submitted",
@@ -28,27 +29,22 @@ function TollFreeVerificationPanel({ phoneConnectionId }: { phoneConnectionId: s
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [form, setForm] = useState<SubmitVerificationInput>({
-    businessName: "",
-    businessStreetAddress: "",
-    businessCity: "",
-    businessStateRegion: "",
-    businessPostalCode: "",
-    website: "",
-    useCaseSummary: "",
-    contactFirstName: "",
-    contactLastName: "",
-    contactEmail: "",
-    contactPhone: "",
-  });
+  const [form, setForm] = useState<SubmitVerificationInput | null>(null);
 
   useEffect(() => {
     getVerificationStatus(phoneConnectionId).then((res) => {
-      if (!("error" in res)) setView(res);
+      if (!("error" in res)) {
+        setView(res);
+        // Only seed the form the first time this view arrives — once the
+        // owner starts editing, a later refresh (e.g. after Twilio's status
+        // changes) must never silently overwrite what they've typed.
+        setForm((current) => current ?? res.prefill);
+      }
     });
   }, [phoneConnectionId]);
 
   function handleSubmit() {
+    if (!form) return;
     setError(null);
     startTransition(async () => {
       const res = await submitVerification(phoneConnectionId, form);
@@ -80,10 +76,11 @@ function TollFreeVerificationPanel({ phoneConnectionId }: { phoneConnectionId: s
           {formOpen ? "Close" : view.status === "not_submitted" ? "Start SMS verification" : "Resubmit"}
         </button>
       )}
-      {formOpen && (
+      {formOpen && form && (
         <div className="card soft" style={{ padding: 12, marginTop: 8 }}>
           <p className="sub" style={{ marginBottom: 8 }}>
-            Submitted directly to Twilio — no Tax ID needed, just your genuine business details.
+            Already filled in from your business profile where we have it — just check it over, fill any gaps, and
+            submit.
           </p>
           <div className="card soft" style={{ padding: 10, marginBottom: 10, fontSize: 13 }}>
             <p className="sub" style={{ marginBottom: 6 }}>
@@ -242,6 +239,7 @@ export function PhoneNumbersPanel({
   agents: BusinessAgentRow[];
 }) {
   const [connections, setConnections] = useState(initialConnections);
+  const [addOpen, setAddOpen] = useState(false);
   const [, startTransition] = useTransition();
 
   function refresh() {
@@ -252,7 +250,7 @@ export function PhoneNumbersPanel({
   }
 
   return (
-    <section className="card">
+    <section className="card" id="phone-numbers">
       <h2>Phone numbers</h2>
       <p className="sub" style={{ marginBottom: 14 }}>
         Each number can be pointed at a specific agent from your library — leave it on the default to use whichever
@@ -265,6 +263,21 @@ export function PhoneNumbersPanel({
           {connections.map((c) => (
             <NumberRow key={c.id} conn={c} agents={agents} onChanged={refresh} />
           ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 14 }}>
+        <button className="btn soft" type="button" onClick={() => setAddOpen((o) => !o)}>
+          {addOpen ? "Close" : "Add another number"}
+        </button>
+      </div>
+      {addOpen && (
+        <div className="card soft" style={{ padding: 16, marginTop: 10 }}>
+          <NumberSearchPanel
+            onPurchased={() => {
+              setAddOpen(false);
+              refresh();
+            }}
+          />
         </div>
       )}
     </section>

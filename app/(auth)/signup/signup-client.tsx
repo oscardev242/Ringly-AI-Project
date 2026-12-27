@@ -193,7 +193,7 @@ export function SignupClient({ plan }: { plan: Plan }) {
               </label>
               <input
                 id="site"
-                type="url"
+                type="text"
                 placeholder="yourbusiness.com"
                 value={form.website}
                 onChange={(e) => update("website", e.target.value)}

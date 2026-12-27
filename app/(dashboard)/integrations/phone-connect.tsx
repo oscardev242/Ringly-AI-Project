@@ -14,20 +14,25 @@ import { WebCallTest } from "./web-call-test";
 import { UpgradePopup } from "@/components/upgrade-popup";
 import type { PlanId } from "@/lib/plans";
 
-function formatPhoneNumber(e164: string): string {
+export function formatPhoneNumber(e164: string): string {
   const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
   if (!match) return e164;
   return `(${match[1]}) ${match[2]}-${match[3]}`;
 }
 
+// Toll-free is the only number type this panel offers — it's the one that
+// supports the simple, self-serve SMS verification below; a local number
+// would need full A2P 10DLC registration done directly in the Twilio
+// Console, outside Ringly. Kept as a plain constant (not user-facing
+// wording anywhere) rather than exposing the "toll-free" term in the UI.
+const NUMBER_TYPE: UsNumberType = "tollfree";
+
 function PurchaseConfirm({
   number,
-  numberType,
   onCancel,
   onPurchased,
 }: {
   number: AvailableNumber;
-  numberType: UsNumberType;
   onCancel: () => void;
   onPurchased: () => void;
 }) {
@@ -37,14 +42,14 @@ function PurchaseConfirm({
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    getNumberPurchaseQuote(numberType).then(setQuote);
-  }, [numberType]);
+    getNumberPurchaseQuote(NUMBER_TYPE).then(setQuote);
+  }, []);
 
   function handleConfirm() {
     if (!quote || "error" in quote) return;
     setError(null);
     startTransition(async () => {
-      const res = await claimNumber(number.phoneNumber, quote.monthlyRental, numberType);
+      const res = await claimNumber(number.phoneNumber, quote.monthlyRental, NUMBER_TYPE);
       if (res?.error) {
         if (res.planLimit) {
           setUpgradePlanLimit(res.planLimit);
@@ -73,12 +78,10 @@ function PurchaseConfirm({
           for inbound calls — billed to the Twilio account on file. This purchase is immediate and real.
         </p>
       )}
-      {numberType === "tollfree" && (
-        <p className="sub" style={{ marginTop: 6 }}>
-          Calls work immediately once connected. Texting from this number needs a separate SMS verification step —
-          you can submit that from the phone numbers list below after purchase.
-        </p>
-      )}
+      <p className="sub" style={{ marginTop: 6 }}>
+        Calls work immediately once connected. Texting from this number needs a quick, one-time verification step —
+        you can submit that from the phone numbers list below after purchase.
+      </p>
       {error && (
         <p className="err" role="alert" style={{ marginTop: 10 }}>
           {error}
@@ -105,10 +108,11 @@ function PurchaseConfirm({
   );
 }
 
-export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
-  const [open, setOpen] = useState(false);
-  const [numberType, setNumberType] = useState<UsNumberType>("local");
-  const [areaCode, setAreaCode] = useState("");
+// Looks up available numbers and walks the owner through purchasing one.
+// Self-contained — the caller just decides when to show it and what to do
+// once a purchase completes (`onPurchased`); every status row elsewhere on
+// the page updates on its own once Next revalidates this path.
+export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) {
   const [results, setResults] = useState<AvailableNumber[] | null>(null);
   const [confirming, setConfirming] = useState<AvailableNumber | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +122,7 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
     setError(null);
     setConfirming(null);
     startTransition(async () => {
-      const res = await searchNumbers(areaCode, numberType);
+      const res = await searchNumbers("", NUMBER_TYPE);
       if ("error" in res) {
         setError(res.error);
         setResults(null);
@@ -127,6 +131,69 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
       }
     });
   }
+
+  return (
+    <div>
+      <p className="sub" style={{ marginBottom: 10 }}>
+        Finds you a US business number that works for both calls and texts. This only looks up what&apos;s available
+        — nothing is purchased until you confirm a specific number and its price on the next step.
+      </p>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending}>
+          Search
+        </button>
+      </div>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+      {results && (
+        <div className="rows" style={{ marginTop: 10 }}>
+          {results.length === 0 && <p className="sub">No numbers found — try again in a moment.</p>}
+          {results.map((n) => (
+            <div className="conn" key={n.phoneNumber}>
+              <span className="ico" aria-hidden="true">
+                •
+              </span>
+              <div>
+                <b>{formatPhoneNumber(n.phoneNumber)}</b>
+                <br />
+                <span className="sub">
+                  {n.locality ? `${n.locality}, ` : ""}
+                  {n.region ?? n.isoCountry}
+                </span>
+              </div>
+              <div className="row">
+                <button className="btn soft" type="button" onClick={() => setConfirming(n)} disabled={isPending}>
+                  Choose this number
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {confirming && (
+        <PurchaseConfirm
+          number={confirming}
+          onCancel={() => setConfirming(null)}
+          onPurchased={() => {
+            setConfirming(null);
+            setResults(null);
+            onPurchased();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// One-click AI receptionist setup/management — Retell builds the agent from
+// the business's own profile and opening hours, so there's no form here,
+// just provision / re-provision / disconnect.
+export function AgentSetupControl({ status }: { status: PhoneStatus }) {
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   function handleProvisionAgent() {
     setError(null);
@@ -137,167 +204,43 @@ export function PhoneConnectPanel({ status }: { status: PhoneStatus }) {
   }
 
   function handleDisconnectAgent() {
+    setError(null);
     startTransition(async () => {
       await disconnectRetellAgent();
     });
   }
 
   return (
-    <div className="rows">
-      <div className="conn">
-        <span className="ico" aria-hidden="true">
-          •
-        </span>
-        <div>
-          <b>Business number</b>
-          <br />
-          <span className="sub">
-            {status.phoneNumber ? formatPhoneNumber(status.phoneNumber) : "Not set up yet"}
-          </span>
-        </div>
-        <div className="row">
-          {status.phoneConnectionStatus === "connected" ? (
-            <span className="chip ok">Connected</span>
-          ) : (
-            <button className="btn soft" type="button" onClick={() => setOpen((o) => !o)}>
-              {open ? "Close" : "Find a number"}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="conn">
-        <span className="ico" aria-hidden="true">
-          •
-        </span>
-        <div>
-          <b>AI receptionist (Retell)</b>
-          <br />
-          <span className="sub">
-            {status.agentStatus === "active"
-              ? "Configured from this business's profile and hours"
-              : status.agentStatus === "error"
-                ? (status.lastError ?? "Something went wrong setting this up")
-                : "Not set up yet"}
-          </span>
-        </div>
-        <div className="row">
-          {status.agentStatus === "active" ? (
-            <>
-              <span className="chip ok">Active</span>
-              <button className="btn soft" type="button" onClick={handleProvisionAgent} disabled={isPending}>
-                Re-provision
-              </button>
-              <button className="btn soft" type="button" onClick={handleDisconnectAgent} disabled={isPending}>
-                Disconnect
-              </button>
-            </>
-          ) : (
+    <div>
+      <div className="row">
+        {status.agentStatus === "active" ? (
+          <>
             <button className="btn soft" type="button" onClick={handleProvisionAgent} disabled={isPending}>
-              Set up
+              {isPending ? "Working…" : "Re-provision"}
             </button>
-          )}
-        </div>
+            <button className="btn soft" type="button" onClick={handleDisconnectAgent} disabled={isPending}>
+              Disconnect
+            </button>
+          </>
+        ) : (
+          <button className="btn soft" type="button" onClick={handleProvisionAgent} disabled={isPending}>
+            {isPending ? "Setting up…" : "Set up"}
+          </button>
+        )}
       </div>
-
-      {status.agentStatus === "active" && <WebCallTest />}
-
+      {status.agentStatus === "error" && status.lastError && (
+        <p className="err" role="alert" style={{ marginTop: 8 }}>
+          {status.lastError}
+        </p>
+      )}
       {error && (
-        <p className="err" role="alert">
+        <p className="err" role="alert" style={{ marginTop: 8 }}>
           {error}
         </p>
       )}
-
-      {open && (
-        <div className="card soft" style={{ padding: 16, marginTop: 4 }}>
-          <p className="sub" style={{ marginBottom: 10 }}>
-            Search for a US number. This only looks up what&apos;s available —
-            nothing is purchased until you confirm a specific number and its
-            price on the next step.
-          </p>
-          <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-            <label className="row" style={{ gap: 4 }}>
-              <input
-                type="radio"
-                name="numberType"
-                checked={numberType === "local"}
-                onChange={() => {
-                  setNumberType("local");
-                  setResults(null);
-                }}
-              />
-              Local
-            </label>
-            <label className="row" style={{ gap: 4 }}>
-              <input
-                type="radio"
-                name="numberType"
-                checked={numberType === "tollfree"}
-                onChange={() => {
-                  setNumberType("tollfree");
-                  setResults(null);
-                }}
-              />
-              Toll-free — for SMS
-            </label>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            {numberType === "local" && (
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="e.g. 415"
-                maxLength={3}
-                value={areaCode}
-                onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, ""))}
-                style={{ width: 90 }}
-              />
-            )}
-            <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending}>
-              Search
-            </button>
-          </div>
-          {results && (
-            <div className="rows" style={{ marginTop: 10 }}>
-              {results.length === 0 && <p className="sub">No numbers found for that area code.</p>}
-              {results.map((n) => (
-                <div className="conn" key={n.phoneNumber}>
-                  <span className="ico" aria-hidden="true">
-                    •
-                  </span>
-                  <div>
-                    <b>{formatPhoneNumber(n.phoneNumber)}</b>
-                    <br />
-                    <span className="sub">
-                      {n.locality ? `${n.locality}, ` : ""}
-                      {n.region ?? n.isoCountry}
-                    </span>
-                  </div>
-                  <div className="row">
-                    <button
-                      className="btn soft"
-                      type="button"
-                      onClick={() => setConfirming(n)}
-                      disabled={isPending}
-                    >
-                      Choose this number
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {confirming && (
-            <PurchaseConfirm
-              number={confirming}
-              numberType={numberType}
-              onCancel={() => setConfirming(null)}
-              onPurchased={() => {
-                setConfirming(null);
-                setOpen(false);
-              }}
-            />
-          )}
+      {status.agentStatus === "active" && (
+        <div style={{ marginTop: 10 }}>
+          <WebCallTest />
         </div>
       )}
     </div>
