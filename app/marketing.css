@@ -287,6 +287,79 @@
 .marketing .consent-form .field input:focus { outline: 2px solid var(--bright); outline-offset: 1px; }
 .marketing .consent-form .consent-checkbox input[type="checkbox"] { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--violet); }
 
+/* "Talk to us about Custom" lead form (/contact-sales) */
+.marketing .cs-top { border-bottom: 1px solid var(--line); }
+.marketing .cs-top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
+.marketing .cs-top a:not(.brand) { font-weight: 600; text-decoration: none; color: var(--violet); }
+.marketing .cs-top a:not(.brand):hover { text-decoration: underline; }
+.marketing .cs-wrap { width: min(1240px, 100% - 40px); margin-inline: auto; padding-block: 56px 80px; display: grid; grid-template-columns: 1.5fr 1fr; gap: 64px; align-items: start; }
+.marketing .cs-form h1 { font-size: clamp(32px, 3.2vw, 44px); margin-bottom: 12px; }
+.marketing .cs-form > .lead { font-size: 17px; margin-bottom: 36px; max-width: 54ch; }
+.marketing .cs-form label, .marketing .cs-form .lab { display: block; font-weight: 650; color: var(--ink); font-size: 15px; margin: 0 0 8px; }
+.marketing .cs-form .hint { font-weight: 400; color: var(--muted); font-size: 14px; margin: -2px 0 10px; }
+.marketing .cs-form .field { margin-bottom: 22px; }
+.marketing .cs-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.marketing .cs-form input[type="text"],
+.marketing .cs-form input[type="tel"],
+.marketing .cs-form input[type="email"],
+.marketing .cs-form input[type="date"],
+.marketing .cs-form input[type="time"],
+.marketing .cs-form textarea {
+  width: 100%; min-height: 50px; border: 1px solid var(--line); border-radius: 12px;
+  background: #fff; padding: 0 15px; font-size: 16px; color: var(--ink);
+}
+.marketing .cs-form textarea { min-height: 96px; padding: 13px 15px; resize: vertical; }
+.marketing .cs-form input:focus, .marketing .cs-form textarea:focus {
+  outline: 2px solid var(--bright); outline-offset: 1px; border-color: var(--bright);
+}
+.marketing .cs-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.marketing .cs-pills button {
+  min-height: 46px; padding: 0 18px; border-radius: 12px; font-size: 15px; font-weight: 550;
+  color: var(--body); box-shadow: inset 0 0 0 1px var(--line); background: #fff;
+}
+.marketing .cs-pills button:hover { background: var(--page); }
+.marketing .cs-pills button[aria-pressed="true"] { background: var(--lav); color: var(--violet); box-shadow: inset 0 0 0 1.5px var(--violet); }
+.marketing .cs-submit { display: flex; align-items: center; gap: 18px; margin-top: 30px; }
+.marketing .cs-submit .btn { margin: 0; }
+.marketing .cs-submit .fine { margin: 0; }
+.marketing .cs-err { color: var(--red, #b3123f); font-size: 14.5px; margin-top: -10px; margin-bottom: 18px; }
+
+.marketing .cs-panel { background: var(--violet); border-radius: 24px; padding: 28px; color: #e6dcff; }
+.marketing .cs-panel h2 { color: #fff; font-size: 17px; margin-bottom: 4px; }
+.marketing .cs-plans { display: grid; margin: 10px 0 18px; }
+.marketing .cs-plans .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.18); font-weight: 600; color: #fff; }
+.marketing .cs-plans .row:last-child { border-bottom: 0; }
+.marketing .cs-plans .row span:last-child { font-weight: 500; color: #e6dcff; }
+.marketing .cs-custom { background: #fff; color: var(--body); border-radius: 18px; padding: 20px; }
+.marketing .cs-custom .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.marketing .cs-custom h3 { font-size: 24px; }
+.marketing .cs-custom .tag { font-size: 13px; font-weight: 650; color: var(--violet); background: var(--lav); border-radius: 999px; padding: 4px 12px; }
+.marketing .cs-custom p { font-size: 15px; line-height: 1.45; }
+.marketing .cs-next { margin-top: 28px; }
+.marketing .cs-next h3 { font-size: 17px; margin-bottom: 14px; }
+.marketing .cs-next ol { list-style: decimal; padding-left: 20px; display: grid; gap: 10px; font-size: 15.5px; color: var(--body); }
+.marketing .cs-next li::marker { color: var(--violet); font-weight: 650; }
+.marketing .cs-call { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 15.5px; }
+.marketing .cs-call a { font-weight: 650; text-decoration: underline; }
+
+.marketing .cs-done .ok { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--violet); color: #fff; margin-bottom: 22px; }
+.marketing .cs-done .ok svg { width: 28px; height: 28px; }
+.marketing .cs-done h1 { font-size: clamp(30px, 3vw, 40px); margin-bottom: 12px; }
+.marketing .cs-done .lead { max-width: 54ch; margin-bottom: 30px; }
+.marketing .cs-summary { border-top: 1px solid var(--line); }
+.marketing .cs-summary .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.marketing .cs-summary .row span:first-child { color: var(--muted); font-size: 15px; }
+.marketing .cs-summary .row span:last-child { font-weight: 650; color: var(--ink); text-align: right; }
+.marketing .cs-done .btn { margin-top: 26px; }
+
+@media (max-width: 900px) {
+  .marketing .cs-wrap { grid-template-columns: 1fr; gap: 40px; }
+}
+@media (max-width: 520px) {
+  .marketing .cs-form .two { grid-template-columns: 1fr; }
+  .marketing .cs-submit { flex-direction: column; align-items: stretch; }
+}
+
 /* range sliders */
 .marketing .loss input { appearance: none; background: none; cursor: pointer; }
 .marketing .loss input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #8f68e6; }

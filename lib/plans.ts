@@ -37,9 +37,11 @@ export const PLANS: Plan[] = [
     monthlyPrice: 0,
     blurb: "Try Ringly with a real receptionist, no card required.",
     features: [
-      "45 minutes cap",
+      "45 minutes",
+      "24/7 AI answering",
       "1 calendar connection",
       "1 phone connection",
+      "Default voice agents",
       "Default work flows",
     ],
     best: false,
@@ -56,10 +58,10 @@ export const PLANS: Plan[] = [
     features: [
       "300 minutes",
       "24/7 AI answering",
-      "Default receptionist abilities (2)",
+      "Default receptionist abilities",
       "3 calendar connections",
       "Default voice agents",
-      "1 number connection",
+      "1 phone number connection",
     ],
     best: false,
     includedMinutes: 300,
@@ -73,7 +75,7 @@ export const PLANS: Plan[] = [
     monthlyPrice: 429,
     blurb: "Custom voice agents and priority support for growing teams.",
     features: [
-      "750 minutes ~ 10 daily missed calls",
+      "750 minutes",
       "Pro receptionist abilities",
       "Custom voice agents",
       "Priority customer support",
@@ -94,7 +96,7 @@ export const PLANS: Plan[] = [
     features: [
       "1,300 minutes",
       "Unlimited calendar connections",
-      "5 business number connections",
+      "5 business phone number connections",
       "Priority support",
       "Pro receptionist abilities",
       "Custom-built metrics and analytics",
@@ -114,7 +116,7 @@ export const PLANS: Plan[] = [
     features: [
       "Custom minutes",
       "Custom calendar connections",
-      "Custom number connections",
+      "Custom phone number connections",
       "Custom-built metrics and analytics",
       "All receptionist features and abilities",
       "Custom-designed business portal",

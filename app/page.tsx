@@ -598,7 +598,10 @@ export default function Home() {
                       <li key={f}>{f}</li>
                     ))}
                   </ul>
-                  <Link className={`btn${p.best ? "" : " ghost"}`} href={`/signup?plan=${p.id}`}>
+                  <Link
+                    className={`btn${p.best ? "" : " ghost"}`}
+                    href={p.id === "custom" ? "/contact-sales" : `/signup?plan=${p.id}`}
+                  >
                     {p.id === "custom" ? "Talk to sales" : "Select plan"}
                   </Link>
                 </article>

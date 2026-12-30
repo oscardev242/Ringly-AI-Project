@@ -66,6 +66,85 @@ export async function sendCustomPlanLeadEmail(
   return { sent: true };
 }
 
+const CALLS_PER_WEEK_LABEL: Record<string, string> = {
+  under_500: "Under 500",
+  "500_to_1000": "500 to 1,000",
+  "1000_to_5000": "1,000 to 5,000",
+  over_5000: "Over 5,000",
+  not_sure: "Not sure",
+};
+
+export type ContactSalesLead = {
+  fullName: string;
+  businessName: string;
+  phone: string;
+  email: string;
+  callsPerWeek: string;
+  preferredDay: string; // "YYYY-MM-DD"
+  preferredTime: string; // "HH:MM"
+  notes: string | null;
+};
+
+// Notifies the sales team about a "Talk to us about Custom" submission
+// (app/(marketing)/contact-sales) — this is a standalone lead form with no
+// account/signup involved, unlike sendCustomPlanLeadEmail below which fires
+// from inside the account-creation flow. Same fail-loudly behaviour: no
+// env var, no fake success.
+export async function sendContactSalesLeadEmail(
+  lead: ContactSalesLead,
+): Promise<{ error: string } | { sent: true }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+  const to = process.env.SALES_NOTIFICATION_EMAIL;
+
+  if (!apiKey || !from || !to) {
+    const missing = !apiKey
+      ? "RESEND_API_KEY"
+      : !from
+        ? "RESEND_FROM_EMAIL"
+        : "SALES_NOTIFICATION_EMAIL";
+    console.error(`[sendContactSalesLeadEmail] Missing ${missing} in .env.local.`);
+    return {
+      error:
+        "We couldn't send this to our team automatically. Please call us directly to set up a Custom plan.",
+    };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to,
+      reply_to: lead.email,
+      subject: `Custom plan call requested: ${lead.businessName}`,
+      text: [
+        `${lead.fullName} (${lead.email}) asked for a call about the Custom plan.`,
+        "",
+        `Business: ${lead.businessName}`,
+        `Phone: ${lead.phone}`,
+        `Calls a week: ${CALLS_PER_WEEK_LABEL[lead.callsPerWeek] ?? lead.callsPerWeek}`,
+        `Requested call time: ${lead.preferredDay} at ${lead.preferredTime}`,
+        lead.notes ? `Notes: ${lead.notes}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("[sendContactSalesLeadEmail] Resend API error:", res.status, await res.text());
+    return {
+      error: "Couldn't send your request to our team. Please try again or call us directly.",
+    };
+  }
+
+  return { sent: true };
+}
+
 // Sent when a customer pays via a Stripe Payment Link (no prior signup
 // form) — their Supabase Auth user and business already exist by the time
 // this goes out; actionLink is a Supabase "invite" link that lets them set
