@@ -203,7 +203,7 @@ export default async function SmsConsentPage({
           <p>
             <strong>Email:</strong> hello@ringlyai.space
             <br />
-            <strong>Website:</strong> https://www.ringly.online
+            <strong>Website:</strong> https://ringlyai.space
           </p>
           <p>For a message sent by a Ringly customer business, contact the business identified in that message.</p>
 

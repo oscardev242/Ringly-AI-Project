@@ -47,7 +47,7 @@ export default function TermsPage() {
             Service.
           </p>
           <p>For support and enquiries, use the contact channel available through the Ringly website or your account.</p>
-          <p>Website: https://www.ringly.online</p>
+          <p>Website: https://ringlyai.space</p>
 
           <h2>2. Eligibility and account registration</h2>
           <p>
@@ -604,7 +604,7 @@ export default function TermsPage() {
 
           <h2>24. Contact</h2>
           <p>For questions about these Terms, billing, account access, or the Service, use the contact channel available through the Ringly website or your account.</p>
-          <p>Website: https://www.ringly.online</p>
+          <p>Website: https://ringlyai.space</p>
         </div>
       </main>
 

@@ -341,7 +341,7 @@ export default function PrivacyPage() {
             account or the contact details published on the Ringly website:
           </p>
           <p>
-            <strong>Website:</strong> https://www.ringly.online
+            <strong>Website:</strong> https://ringlyai.space
           </p>
           <p>If your request relates to information collected by a business using Ringly, contact that business directly as well.</p>
         </div>
