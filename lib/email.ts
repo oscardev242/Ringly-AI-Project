@@ -352,3 +352,47 @@ export async function sendTeamInviteEmail(params: {
 
   return { sent: true };
 }
+
+// A direct, one-off email from a business to one of its own customers (the
+// Customer Base "Email" tab) — distinct from every email above, which is
+// Ringly's own transactional/lead mail. Always sent from the shared
+// RESEND_FROM_EMAIL (businesses don't have their own verified sending
+// domain), with reply_to set to the staff member who sent it so the
+// customer's reply reaches a real inbox rather than Ringly's own.
+export async function sendCustomerEmailMessage(params: {
+  to: string;
+  subject: string;
+  body: string;
+  businessName: string;
+  replyTo?: string;
+}): Promise<{ error: string } | { sent: true }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+
+  if (!apiKey || !from) {
+    console.error(`[sendCustomerEmailMessage] Missing ${!apiKey ? "RESEND_API_KEY" : "RESEND_FROM_EMAIL"} in .env.local.`);
+    return { error: "Email isn't configured — set RESEND_API_KEY and RESEND_FROM_EMAIL." };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: `${params.businessName} via Ringly <${from.replace(/^.*<|>$/g, "")}>`,
+      to: params.to,
+      ...(params.replyTo ? { reply_to: params.replyTo } : {}),
+      subject: params.subject,
+      text: params.body,
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("[sendCustomerEmailMessage] Resend API error:", res.status, await res.text());
+    return { error: "Couldn't send this email. Please try again." };
+  }
+
+  return { sent: true };
+}

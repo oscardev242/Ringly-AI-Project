@@ -1997,3 +1997,197 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Customer Base */
+.ringly-app .cust-inbox {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  padding: 0;
+  min-height: 560px;
+  overflow: hidden;
+}
+.ringly-app .cust-list {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ringly-app .cust-list-head {
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.ringly-app .cust-items {
+  overflow-y: auto;
+  flex: 1;
+}
+.ringly-app .cust-item {
+  display: grid;
+  grid-template-columns: 20px auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  cursor: pointer;
+}
+.ringly-app .cust-item:hover {
+  background: var(--page);
+}
+.ringly-app .cust-item.active {
+  background: var(--lav);
+}
+.ringly-app .cust-item .who {
+  min-width: 0;
+  line-height: 1.3;
+}
+.ringly-app .cust-item .who b {
+  display: block;
+  font-size: 14.5px;
+}
+.ringly-app .cust-item .who span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ringly-app .cust-item .meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.ringly-app .cust-item .meta time {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ringly-app .cust-item .quick {
+  display: flex;
+  gap: 4px;
+}
+.ringly-app .cust-item .quick button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 12.5px;
+  color: var(--violet);
+  cursor: pointer;
+}
+.ringly-app .cust-item .quick button:hover {
+  background: var(--lav);
+}
+.ringly-app .cust-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--violet);
+  margin: 0;
+}
+
+.ringly-app .cust-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ringly-app .cust-thread-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ringly-app .cust-thread-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  padding: 40px;
+  text-align: center;
+}
+.ringly-app .cust-chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+.ringly-app .cust-chat .msg time,
+.ringly-app .cust-chat .msg small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.ringly-app .cust-compose {
+  border-top: 1px solid var(--line);
+  padding: 14px 20px 18px;
+}
+.ringly-app .quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ringly-app .quick-replies button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  color: var(--violet);
+  cursor: pointer;
+}
+.ringly-app .quick-replies button:hover {
+  background: var(--lav);
+}
+.ringly-app .consent-warning {
+  background: #fff7ed;
+  border: 1px solid #fcd9a8;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+}
+.ringly-app .consent-warning .row {
+  margin-top: 8px;
+  gap: 8px;
+}
+.ringly-app .back-link {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .ringly-app .cust-inbox {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .ringly-app .cust-inbox[data-mobile-view="thread"] .cust-list {
+    display: none;
+  }
+  .ringly-app .cust-inbox[data-mobile-view="list"] .cust-thread {
+    display: none;
+  }
+  .ringly-app .cust-thread {
+    min-height: 520px;
+  }
+  .ringly-app .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--violet);
+    font-weight: 600;
+    font-size: 13.5px;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+}

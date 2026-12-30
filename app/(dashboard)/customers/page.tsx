@@ -1,5 +1,6 @@
-import { listCustomers } from "@/lib/actions/customers";
+import { listCustomersForBase } from "@/lib/actions/messages";
 import { requirePageAccess } from "@/lib/require-permission";
+import { hasAccess } from "@/lib/permissions";
 import { getCallHistory } from "@/lib/actions/phone";
 import { CustomersClient } from "./customers-client";
 import { CallInbox } from "./conversations/call-inbox";
@@ -10,7 +11,7 @@ export const instant = false;
 export default async function CustomersPage() {
   const membership = await requirePageAccess("customers_calls");
   const [customersResult, callsResult] = await Promise.all([
-    listCustomers(),
+    listCustomersForBase(),
     getCallHistory(),
   ]);
   const loadError = "error" in customersResult ? customersResult.error : null;
@@ -27,7 +28,7 @@ export default async function CustomersPage() {
       )}
       <CustomersClient
         initialCustomers={customers}
-        canManage={membership?.role === "owner" || membership?.role === "staff"}
+        canManage={!!membership && hasAccess(membership.permissions.customers_calls, "manage")}
         businessName={membership?.businessName ?? ""}
       />
 

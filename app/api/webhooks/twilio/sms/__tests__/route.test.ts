@@ -22,6 +22,7 @@ type MockResult = { data?: unknown; error?: unknown };
 
 function makeSupabaseMock(resultsByTable: Record<string, MockResult[]>) {
   const counters: Record<string, number> = {};
+  const inserts: { table: string; payload: unknown }[] = [];
   const from = vi.fn((table: string) => {
     const queue = resultsByTable[table] ?? [];
     const idx = counters[table] ?? 0;
@@ -30,16 +31,20 @@ function makeSupabaseMock(resultsByTable: Record<string, MockResult[]>) {
     const builder: Record<string, unknown> = {};
     const chain = () => builder;
     builder.select = vi.fn(chain);
-    builder.insert = vi.fn(() => Promise.resolve(result));
+    builder.insert = vi.fn((payload: unknown) => {
+      inserts.push({ table, payload });
+      return builder;
+    });
     builder.update = vi.fn(chain);
     builder.eq = vi.fn(chain);
     builder.order = vi.fn(chain);
     builder.limit = vi.fn(chain);
     builder.maybeSingle = vi.fn(() => Promise.resolve(result));
     builder.single = vi.fn(() => Promise.resolve(result));
+    builder.then = (resolve: (v: MockResult) => void) => Promise.resolve(result).then(resolve);
     return builder;
   });
-  return { from } as never;
+  return { from, inserts } as never;
 }
 
 function postRequest(fields: Record<string, string>) {
@@ -204,5 +209,90 @@ describe("Twilio SMS webhook — post-service follow-up review send", () => {
     await POST(postRequest({ From: "+15551234567", To: "+15559990000", Body: "YES" }));
 
     expect(mocks.sendSms).not.toHaveBeenCalled();
+  });
+});
+
+describe("Twilio SMS webhook — Customer Base conversation persistence", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("logs an inbound text from a known customer into customer_messages", async () => {
+    const mocks = await setup();
+    const supabase = makeSupabaseMock({
+      phone_connections: [{ data: PHONE_CONNECTION, error: null }],
+      businesses: [{ data: BUSINESS, error: null }],
+      customers: [{ data: CUSTOMER, error: null }],
+    });
+    mocks.createAdminClient.mockReturnValue(supabase);
+
+    const { POST } = await import("@/app/api/webhooks/twilio/sms/route");
+    await POST(postRequest({ From: "+15551234567", To: "+15559990000", Body: "Running 10 min late" }));
+
+    const { inserts } = supabase as unknown as { inserts: { table: string; payload: unknown }[] };
+    const logged = inserts.find((i) => i.table === "customer_messages");
+    expect(logged?.payload).toEqual({
+      business_id: "biz-1",
+      customer_id: "cust-1",
+      channel: "sms",
+      direction: "inbound",
+      body: "Running 10 min late",
+      status: "received",
+    });
+  });
+
+  it("auto-creates a bare lead customer for a text from an unknown number, and logs the message against it", async () => {
+    const mocks = await setup();
+    const supabase = makeSupabaseMock({
+      phone_connections: [{ data: PHONE_CONNECTION, error: null }],
+      businesses: [{ data: BUSINESS, error: null }],
+      customers: [
+        { data: null, error: null },
+        { data: { id: "cust-new", sms_opt_out: false }, error: null },
+      ],
+    });
+    mocks.createAdminClient.mockReturnValue(supabase);
+
+    const { POST } = await import("@/app/api/webhooks/twilio/sms/route");
+    await POST(postRequest({ From: "+15559998888", To: "+15559990000", Body: "Hi, is this Jamie Plumbing?" }));
+
+    const { inserts } = supabase as unknown as { inserts: { table: string; payload: unknown }[] };
+    const created = inserts.find((i) => i.table === "customers");
+    expect(created?.payload).toEqual({ business_id: "biz-1", phone: "+15559998888", status: "lead" });
+    const logged = inserts.find((i) => i.table === "customer_messages");
+    expect(logged?.payload).toMatchObject({ customer_id: "cust-new", direction: "inbound", status: "received" });
+  });
+
+  it("still logs a STOP reply to the conversation history before revoking consent", async () => {
+    const mocks = await setup();
+    const supabase = makeSupabaseMock({
+      phone_connections: [{ data: PHONE_CONNECTION, error: null }],
+      businesses: [{ data: BUSINESS, error: null }],
+      customers: [{ data: CUSTOMER, error: null }],
+    });
+    mocks.createAdminClient.mockReturnValue(supabase);
+
+    const { POST } = await import("@/app/api/webhooks/twilio/sms/route");
+    await POST(postRequest({ From: "+15551234567", To: "+15559990000", Body: "STOP" }));
+
+    const { inserts } = supabase as unknown as { inserts: { table: string; payload: unknown }[] };
+    const logged = inserts.find((i) => i.table === "customer_messages");
+    expect(logged?.payload).toMatchObject({ body: "STOP", direction: "inbound" });
+    expect(mocks.revokeAllConsent).toHaveBeenCalled();
+  });
+
+  it("does not create a customer or log anything for an empty body (e.g. a delivery receipt ping)", async () => {
+    const mocks = await setup();
+    const supabase = makeSupabaseMock({
+      phone_connections: [{ data: PHONE_CONNECTION, error: null }],
+      businesses: [{ data: BUSINESS, error: null }],
+      customers: [{ data: null, error: null }],
+    });
+    mocks.createAdminClient.mockReturnValue(supabase);
+
+    const { POST } = await import("@/app/api/webhooks/twilio/sms/route");
+    await POST(postRequest({ From: "+15559998888", To: "+15559990000", Body: "" }));
+
+    const { inserts } = supabase as unknown as { inserts: { table: string; payload: unknown }[] };
+    expect(inserts.find((i) => i.table === "customers")).toBeUndefined();
+    expect(inserts.find((i) => i.table === "customer_messages")).toBeUndefined();
   });
 });

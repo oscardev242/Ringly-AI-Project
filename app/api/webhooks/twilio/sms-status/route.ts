@@ -26,20 +26,36 @@ export async function POST(request: Request) {
   if (!messageSid || !status) return new NextResponse(null, { status: 204 });
 
   const supabase = createAdminClient();
+
   const { data: run } = await supabase
     .from("automation_runs")
     .select("id, status")
     .eq("outcome", `sid:${messageSid}`)
     .maybeSingle();
-  if (!run) return new NextResponse(null, { status: 204 });
+  if (run) {
+    if (status === "delivered") {
+      await supabase.from("automation_runs").update({ outcome: "delivered" }).eq("id", run.id);
+    } else if (status === "failed" || status === "undelivered") {
+      await supabase
+        .from("automation_runs")
+        .update({ status: "failed", error: `Twilio: ${status}` })
+        .eq("id", run.id);
+    }
+  }
 
+  // Same callback URL is also used for Customer Base staff-sent texts
+  // (see lib/actions/messages.ts) — a message SID only ever matches one of
+  // these two tables, never both, so this is never a duplicate update.
   if (status === "delivered") {
-    await supabase.from("automation_runs").update({ outcome: "delivered" }).eq("id", run.id);
+    await supabase
+      .from("customer_messages")
+      .update({ status: "delivered" })
+      .eq("provider_message_id", messageSid);
   } else if (status === "failed" || status === "undelivered") {
     await supabase
-      .from("automation_runs")
+      .from("customer_messages")
       .update({ status: "failed", error: `Twilio: ${status}` })
-      .eq("id", run.id);
+      .eq("provider_message_id", messageSid);
   }
 
   return new NextResponse(null, { status: 204 });

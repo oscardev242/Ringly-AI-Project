@@ -68,12 +68,40 @@ export async function POST(request: Request) {
     .maybeSingle();
   const businessName = business?.name ?? "the business";
 
-  const { data: customer } = await supabase
+  let { data: customer } = await supabase
     .from("customers")
     .select("id, sms_opt_out")
     .eq("business_id", phoneConnection.business_id)
     .eq("phone", from)
     .maybeSingle();
+
+  // The empty Customer Base list promises "they'll show up here the first
+  // time Ringly takes a call, text or email" — a text from a number with no
+  // existing customer record creates a bare lead row rather than dropping
+  // the message or logging it nowhere a human can see it.
+  if (!customer && body) {
+    const { data: created } = await supabase
+      .from("customers")
+      .insert({ business_id: phoneConnection.business_id, phone: from, status: "lead" })
+      .select("id, sms_opt_out")
+      .maybeSingle();
+    customer = created;
+  }
+
+  // Every inbound text that reaches a real (or newly-created) customer
+  // record is logged to customer_messages before anything else below reads
+  // or interprets it — a compliance opt-out reply still belongs in the
+  // conversation history, not just the opt-out flag.
+  if (customer && body) {
+    await supabase.from("customer_messages").insert({
+      business_id: phoneConnection.business_id,
+      customer_id: customer.id,
+      channel: "sms",
+      direction: "inbound",
+      body,
+      status: "received",
+    });
+  }
 
   // STOP/START/HELP always win, even over a pending automation reply — this
   // is a compliance requirement, not just a convenience. Revoking/restoring
