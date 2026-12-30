@@ -1,4 +1,4 @@
-import { getCurrentMembership } from "@/lib/current-business";
+import { requirePageAccess } from "@/lib/require-permission";
 import { getBusinessKnowledge } from "@/lib/actions/business-knowledge";
 import { getKnowledgeNotesStatus } from "@/lib/actions/knowledge-entries";
 import { KnowledgeClient } from "./knowledge-client";
@@ -7,8 +7,8 @@ import { KnowledgeClient } from "./knowledge-client";
 export const instant = false;
 
 export default async function KnowledgePage() {
-  const [membership, result, notesStatus] = await Promise.all([
-    getCurrentMembership(),
+  const membership = await requirePageAccess("business_knowledge");
+  const [result, notesStatus] = await Promise.all([
     getBusinessKnowledge(),
     getKnowledgeNotesStatus(),
   ]);

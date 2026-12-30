@@ -1,5 +1,5 @@
 import { listCustomers } from "@/lib/actions/customers";
-import { getCurrentMembership } from "@/lib/current-business";
+import { requirePageAccess } from "@/lib/require-permission";
 import { getCallHistory } from "@/lib/actions/phone";
 import { CustomersClient } from "./customers-client";
 import { CallInbox } from "./conversations/call-inbox";
@@ -8,9 +8,9 @@ import { CallInbox } from "./conversations/call-inbox";
 export const instant = false;
 
 export default async function CustomersPage() {
-  const [customersResult, membership, callsResult] = await Promise.all([
+  const membership = await requirePageAccess("customers_calls");
+  const [customersResult, callsResult] = await Promise.all([
     listCustomers(),
-    getCurrentMembership(),
     getCallHistory(),
   ]);
   const loadError = "error" in customersResult ? customersResult.error : null;

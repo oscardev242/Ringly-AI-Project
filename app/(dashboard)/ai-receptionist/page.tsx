@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentMembership } from "@/lib/current-business";
+import { requirePageAccess } from "@/lib/require-permission";
 import { getAvailableVoices, getPhoneStatus, getPremiumVoiceCatalog } from "@/lib/actions/phone";
 import { listBusinessAgents } from "@/lib/actions/agents";
 import { getBusinessPlanId } from "@/lib/plan-limits";
@@ -11,7 +11,7 @@ import { ProVoiceStudio } from "./pro-voice-studio";
 export const instant = false;
 
 export default async function AiReceptionistPage() {
-  const membership = await getCurrentMembership();
+  const membership = await requirePageAccess("phone_numbers");
   const businessName = membership?.businessName ?? "Your business";
 
   const supabase = await createClient();

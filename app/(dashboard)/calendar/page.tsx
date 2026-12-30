@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentMembership } from "@/lib/current-business";
+import { requirePageAccess } from "@/lib/require-permission";
 import { getBusinessPlanId } from "@/lib/plan-limits";
 import { ScheduleFrame } from "./schedule-frame";
 
@@ -21,7 +21,7 @@ export default async function CalendarPage({
   searchParams: Promise<{ calendar_connected?: string; calendar_error?: string }>;
 }) {
   const { calendar_connected, calendar_error } = await searchParams;
-  const membership = await getCurrentMembership();
+  const membership = await requirePageAccess("calendar");
 
   let hasConnectedCalendar = false;
   let planId: Awaited<ReturnType<typeof getBusinessPlanId>> = "free";

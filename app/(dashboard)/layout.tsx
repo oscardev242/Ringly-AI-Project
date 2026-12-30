@@ -2,8 +2,24 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/current-business";
 import { signOut } from "@/lib/actions/auth";
+import { hasAccess, type Section } from "@/lib/permissions";
+import { BusinessAvatar } from "./settings/business-photo";
 import { MobileNav } from "./mobile-nav";
 import "./app.css";
+
+// Sections required to see each nav item — at least one must be
+// view-or-better. Missing here means always visible to any active member
+// (Overview, Notifications, Help) or handled separately (Billing, Business
+// settings: owner-only).
+const NAV_ACCESS: Record<string, Section[]> = {
+  "/ai-receptionist": ["phone_numbers"],
+  "/knowledge": ["business_knowledge"],
+  "/automations": ["automations"],
+  "/customers": ["customers_calls"],
+  "/calendar": ["calendar"],
+  "/integrations": ["calendar_connections", "phone_numbers"],
+  "/analytics": ["reports"],
+};
 
 // Every dashboard page depends on the signed-in user's session (cookies),
 // so it can never be prerendered as static — render it per request instead.
@@ -101,18 +117,6 @@ const NAV: [string, string, React.ReactNode][] = [
   ],
 ];
 
-function RinglyLogo() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 74 70" className="logo">
-      <rect x="0" y="26" width="11" height="19" rx="5.5" fill="#4f16c4" />
-      <rect x="14" y="15" width="12" height="40" rx="6" fill="#8b5cf6" />
-      <rect x="30" y="0" width="14" height="70" rx="7" fill="#4f16c4" />
-      <rect x="48" y="15" width="12" height="40" rx="6" fill="#8b5cf6" />
-      <rect x="63" y="26" width="11" height="19" rx="5.5" fill="#4f16c4" />
-    </svg>
-  );
-}
-
 export default async function DashboardLayout({
   children,
 }: {
@@ -124,19 +128,23 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const initials = (membership.firstName || membership.businessName || "?")
-    .slice(0, 2)
-    .toUpperCase();
+  const visibleNav = NAV.filter(([href]) => {
+    if (href === "/billing") return membership.role === "owner";
+    const needed = NAV_ACCESS[href];
+    if (!needed) return true;
+    return needed.some((section) => hasAccess(membership.permissions[section], "view"));
+  });
 
   return (
     <div className="ringly-app">
       <MobileNav>
         <aside className="side">
-          <Link href="/overview" aria-label="Ringly home">
-            <RinglyLogo />
+          <Link href="/overview" aria-label="Ringly home" className="brand-row">
+            <BusinessAvatar url={membership.businessPhotoUrl} className="sm" />
+            <span className="brand-name">{membership.businessName}</span>
           </Link>
           <nav className="navlinks" aria-label="Main">
-            {NAV.map(([href, label, icon]) => (
+            {visibleNav.map(([href, label, icon]) => (
               <Link key={href} href={href}>
                 {icon}
                 {label}
@@ -145,7 +153,7 @@ export default async function DashboardLayout({
           </nav>
           <div className="me">
             <Link href="/profile" className="profile-link" aria-label="View profile">
-              <span className="avatar">{initials}</span>
+              <BusinessAvatar url={membership.businessPhotoUrl} className="md" />
             </Link>
             <Link href="/profile">
               <b>{membership.firstName}</b>

@@ -1,7 +1,7 @@
 import { getAnalytics, type AnalyticsRangeDays } from "@/lib/actions/analytics";
 import { RangeSelect } from "./range-select";
 import { CustomAnalyticsSection } from "./custom-analytics-section";
-import { getCurrentMembership } from "@/lib/current-business";
+import { requirePageAccess } from "@/lib/require-permission";
 import { createClient } from "@/lib/supabase/server";
 import { getBusinessPlanId } from "@/lib/plan-limits";
 import { canAccessCustomAnalytics, minimumPlanFor } from "@/lib/entitlements";
@@ -80,7 +80,7 @@ export default async function AnalyticsPage({
   const { range } = await searchParams;
   const rangeDays: AnalyticsRangeDays = range === "30" ? 30 : range === "90" ? 90 : 7;
 
-  const membership = await getCurrentMembership();
+  const membership = await requirePageAccess("reports");
   let hasCustomAnalytics = false;
   let currentPlanId: PlanId = "free";
   const customAnalyticsMinPlan = minimumPlanFor("customAnalytics");

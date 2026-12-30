@@ -28,6 +28,17 @@ const STAFF_MEMBERSHIP = {
   businessName: "Jamie Plumbing",
   role: "staff" as const,
   firstName: "Jamie",
+  userId: "22222222-2222-2222-2222-222222222222",
+  businessPhotoUrl: null,
+  permissions: {
+    calendar: "manage" as const,
+    calendar_connections: "manage" as const,
+    phone_numbers: "manage" as const,
+    customers_calls: "manage" as const,
+    business_knowledge: "manage" as const,
+    automations: "manage" as const,
+    reports: "manage" as const,
+  },
   timezone: "UTC",
 };
 

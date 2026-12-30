@@ -39,9 +39,9 @@ export async function proxy(request: NextRequest) {
     data: { session },
   } = await supabase.auth.getSession();
 
-  const isPublic = PUBLIC_PATHS.some(
-    (path) => request.nextUrl.pathname === path,
-  );
+  const isPublic =
+    PUBLIC_PATHS.some((path) => request.nextUrl.pathname === path) ||
+    request.nextUrl.pathname.startsWith("/invite/");
 
   if (!session && !isPublic) {
     console.error("[proxy] redirecting to /login, no session for:", request.nextUrl.pathname);

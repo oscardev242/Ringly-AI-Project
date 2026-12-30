@@ -1,16 +1,16 @@
 import { listAutomationCards, listUrgentAlerts } from "@/lib/actions/automations";
 import { listKnowledgeEntries } from "@/lib/actions/knowledge-entries";
-import { getCurrentMembership } from "@/lib/current-business";
+import { requirePageAccess } from "@/lib/require-permission";
 import { AutomationsClient } from "./automations-client";
 
 export const instant = false;
 
 export default async function AutomationsPage() {
-  const [cardsResult, alertsResult, entriesResult, membership] = await Promise.all([
+  const membership = await requirePageAccess("automations");
+  const [cardsResult, alertsResult, entriesResult] = await Promise.all([
     listAutomationCards(),
     listUrgentAlerts(),
     listKnowledgeEntries(),
-    getCurrentMembership(),
   ]);
 
   const loadError =

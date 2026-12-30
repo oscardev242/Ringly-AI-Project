@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
+import { hasAccess } from "@/lib/permissions";
 import { getPhoneStatus } from "@/lib/actions/phone";
 import { getRetellConnectionStatus } from "@/lib/actions/retell-connection";
 import { listBusinessPhoneConnections } from "@/lib/actions/phone-connections";
@@ -15,6 +17,13 @@ export const instant = false;
 
 export default async function IntegrationsPage() {
   const membership = await getCurrentMembership();
+  if (!membership) redirect("/login");
+  if (
+    !hasAccess(membership.permissions.phone_numbers, "view") &&
+    !hasAccess(membership.permissions.calendar_connections, "view")
+  ) {
+    redirect("/overview");
+  }
   let calendarConnected = false;
   let calendarDetail = "Not connected";
   const phoneStatusResult = await getPhoneStatus();

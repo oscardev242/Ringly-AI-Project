@@ -85,7 +85,7 @@ export function ProfileClient({ overview }: { overview: ProfileOverview }) {
             <p className="sub">Managed by {overview.firstName}</p>
           </div>
           <a className="btn soft" href="/settings">
-            Edit details
+            Manage details
           </a>
         </div>
         <dl className="card profile-details">

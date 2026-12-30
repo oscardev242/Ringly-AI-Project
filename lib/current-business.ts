@@ -1,12 +1,16 @@
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { normalizePermissions, type Permissions } from "@/lib/permissions";
 
 export type CurrentMembership = {
   businessId: string;
   businessName: string;
+  businessPhotoUrl: string | null;
   role: "owner" | "staff" | "technician";
+  permissions: Permissions;
   firstName: string;
   timezone: string;
+  userId: string;
 };
 
 // The signed-in user's first active business. Ringly starts single-business
@@ -37,7 +41,7 @@ export async function getCurrentMembership(): Promise<CurrentMembership | null> 
   const fetchMembership = () =>
     supabase
       .from("business_members")
-      .select("business_id, role, businesses(name, timezone)")
+      .select("business_id, role, permissions, businesses(name, timezone, photo_path)")
       .eq("user_id", user.id)
       .eq("status", "active")
       .limit(1)
@@ -55,12 +59,29 @@ export async function getCurrentMembership(): Promise<CurrentMembership | null> 
   if (!data) return null;
 
   const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
+  const photoPath = business?.photo_path ?? null;
 
   return {
     businessId: data.business_id,
     businessName: business?.name ?? "Your business",
+    businessPhotoUrl: photoPath
+      ? supabase.storage.from("business-photos").getPublicUrl(photoPath).data.publicUrl
+      : null,
     role: data.role,
+    permissions:
+      data.role === "owner"
+        ? normalizePermissions({
+            calendar: "manage",
+            calendar_connections: "manage",
+            phone_numbers: "manage",
+            customers_calls: "manage",
+            business_knowledge: "manage",
+            automations: "manage",
+            reports: "manage",
+          })
+        : normalizePermissions(data.permissions),
     firstName: user.user_metadata?.first_name ?? "there",
     timezone: business?.timezone ?? "UTC",
+    userId: user.id,
   };
 }

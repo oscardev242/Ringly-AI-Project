@@ -299,3 +299,56 @@ export async function sendAlertEmail(params: {
 
   return { sent: true };
 }
+
+// Invites a new teammate to join an existing business. The link carries a
+// one-time token (see accept_team_invite in 0023_team_permissions_and_photo
+// .sql) that the /invite/[token] page redeems at signup — never the
+// inviter's own session or credentials.
+export async function sendTeamInviteEmail(params: {
+  to: string;
+  inviteeName: string;
+  inviterName: string;
+  businessName: string;
+  token: string;
+}): Promise<{ error: string } | { sent: true }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+
+  if (!apiKey || !from) {
+    console.error(`[sendTeamInviteEmail] Missing ${!apiKey ? "RESEND_API_KEY" : "RESEND_FROM_EMAIL"} in .env.local.`);
+    return { error: "Email isn't configured — set RESEND_API_KEY and RESEND_FROM_EMAIL." };
+  }
+
+  const acceptUrl = `${appUrl}/invite/${params.token}`;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: params.to,
+      subject: `${params.inviterName} invited you to join ${params.businessName} on Ringly`,
+      text: [
+        `Hi ${params.inviteeName},`,
+        "",
+        `${params.inviterName} has invited you to join ${params.businessName}'s team on Ringly.`,
+        "",
+        `Set up your own sign-in here: ${acceptUrl}`,
+        "",
+        "This link is just for you — never share it with anyone else.",
+        "If you weren't expecting this, you can ignore this email.",
+      ].join("\n"),
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("[sendTeamInviteEmail] Resend API error:", res.status, await res.text());
+    return { error: "Couldn't send the invite email. Please try again." };
+  }
+
+  return { sent: true };
+}
