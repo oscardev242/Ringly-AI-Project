@@ -619,6 +619,9 @@ export default function TermsPage() {
             <Link href="/sms-consent">SMS Consent</Link>
           </nav>
         </div>
+        <div className="wrap">
+          <p>ABN 23 645 401 292 — Oscar Howard Mumford</p>
+        </div>
       </footer>
     </div>
   );
