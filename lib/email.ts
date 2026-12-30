@@ -195,6 +195,77 @@ export async function sendPaymentLinkWelcomeEmail(params: {
   return { sent: true };
 }
 
+// Every "Ask our team" submission from the Help and support page, from any
+// business on Ringly — fixed destination by design (this is Ringly's own
+// customer-support inbox, not a per-business contact address like
+// sendAlertEmail below), so it does not read an env var and is not
+// business-configurable.
+const SUPPORT_INBOX_EMAIL = "oscarmumford300@outlook.com";
+
+export type HelpRequest = {
+  businessName: string;
+  senderName: string;
+  senderEmail: string;
+  category: "problem" | "question" | "billing" | "idea";
+  message: string;
+  statusSnapshot: string | null;
+  relatedCall: { caller: string; createdAt: string } | null;
+};
+
+const CATEGORY_LABEL: Record<HelpRequest["category"], string> = {
+  problem: "A problem",
+  question: "Question",
+  billing: "Billing",
+  idea: "Idea",
+};
+
+export async function sendHelpRequestEmail(
+  req: HelpRequest,
+): Promise<{ error: string } | { sent: true }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+
+  if (!apiKey || !from) {
+    console.error(`[sendHelpRequestEmail] Missing ${!apiKey ? "RESEND_API_KEY" : "RESEND_FROM_EMAIL"} in .env.local.`);
+    return {
+      error: "We couldn't send this to our team automatically. Please email us directly instead.",
+    };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: SUPPORT_INBOX_EMAIL,
+      reply_to: req.senderEmail,
+      subject: `[${CATEGORY_LABEL[req.category]}] ${req.businessName}`,
+      text: [
+        `${req.senderName} (${req.senderEmail}) from ${req.businessName} sent a support message.`,
+        `Category: ${CATEGORY_LABEL[req.category]}`,
+        "",
+        req.message,
+        req.relatedCall
+          ? `\nAbout the call with ${req.relatedCall.caller} (${req.relatedCall.createdAt})`
+          : null,
+        req.statusSnapshot ? `\nAccount status at the time:\n${req.statusSnapshot}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("[sendHelpRequestEmail] Resend API error:", res.status, await res.text());
+    return { error: "Couldn't send your message to our team. Please try again." };
+  }
+
+  return { sent: true };
+}
+
 // Generic business-facing alert email — used by the urgent-escalation
 // automation to notify whatever contact address the business configured.
 // Unlike the two senders above, `to` is business-supplied, not a fixed

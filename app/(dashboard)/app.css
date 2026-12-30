@@ -1633,3 +1633,100 @@
   border-radius: 50%;
   line-height: 0;
 }
+
+/* Help and support page: the two-tone "What's going wrong? / Hear it for
+   yourself" card, and the status checklist grid below it. */
+.ringly-app .issue-card {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  overflow: hidden;
+}
+.ringly-app .issue-left,
+.ringly-app .issue-right {
+  padding: 26px;
+}
+.ringly-app .issue-left {
+  flex: 1.6 1 320px;
+  background: var(--violet);
+  color: #fff;
+}
+.ringly-app .issue-left h2 {
+  color: #fff;
+}
+.ringly-app .issue-right {
+  flex: 1 1 240px;
+  background: var(--lav);
+}
+.ringly-app .issue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.ringly-app .issue-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-weight: 600;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ringly-app .issue-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.ringly-app .issue-right .trip {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 14.5px;
+}
+.ringly-app .status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.ringly-app .status-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+}
+.ringly-app .status-item.bad {
+  background: var(--red-bg);
+}
+.ringly-app .status-ico {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ringly-app .status-item.ok .status-ico {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.ringly-app .status-item.bad .status-ico {
+  background: var(--red-bg);
+  color: var(--red);
+  box-shadow: inset 0 0 0 1px rgba(179, 18, 63, 0.25);
+}
+.ringly-app .status-item .btn.soft {
+  margin-top: 8px;
+}
+.ringly-app .btn.soft.active {
+  background: var(--lav);
+  color: var(--violet);
+  box-shadow: inset 0 0 0 1px var(--violet);
+}
