@@ -21,6 +21,7 @@ import {
   transferCallTool,
   bookAppointmentTool,
   saveCallerDetailsTool,
+  requestQuoteTool,
   RetellApiError,
   type TransferCallTool,
   type CustomTool,
@@ -224,10 +225,12 @@ export async function createBuilderAgent(partial: Partial<AgentBuilderConfig>): 
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
   const bookingWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/book-appointment`;
   const callerDetailsWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/save-caller-details`;
+  const requestQuoteWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/request-quote`;
   const generalTools: (TransferCallTool | CustomTool)[] = [
     ...(config.transferNumber ? [transferCallTool(config.transferNumber)] : []),
     bookAppointmentTool(bookingWebhookUrl),
     saveCallerDetailsTool(callerDetailsWebhookUrl),
+    requestQuoteTool(requestQuoteWebhookUrl),
   ];
 
   let agentId: string;
@@ -332,10 +335,12 @@ export async function updateBuilderAgent(
   const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell`;
   const bookingWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/book-appointment`;
   const callerDetailsWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/save-caller-details`;
+  const requestQuoteWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/request-quote`;
   const generalTools: (TransferCallTool | CustomTool)[] = [
     ...(config.transferNumber ? [transferCallTool(config.transferNumber)] : []),
     bookAppointmentTool(bookingWebhookUrl),
     saveCallerDetailsTool(callerDetailsWebhookUrl),
+    requestQuoteTool(requestQuoteWebhookUrl),
   ];
 
   let retellAgentId = row.retell_agent_id;

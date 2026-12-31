@@ -35,7 +35,7 @@ describe("getEntitlementsForPlan", () => {
     expect(e.monthlyPrice).toBe(429);
     expect(e.minutesIncluded).toBe(750);
     expect(e.calendarLimit).toBe(10);
-    expect(e.automations.length).toBe(7);
+    expect(e.automations.length).toBe(8);
     expect(e.customVoiceAgents).toBe(true);
     expect(e.prioritySupport).toBe(true);
     expect(e.customAnalytics).toBe(false);
@@ -59,7 +59,7 @@ describe("getEntitlementsForPlan", () => {
     const e = getEntitlementsForPlan("custom");
     expect(e.monthlyPrice).toBeNull();
     expect(e.calendarLimit).toBeNull();
-    expect(e.automations.length).toBe(7);
+    expect(e.automations.length).toBe(8);
     expect(e.customVoiceAgents).toBe(true);
     expect(e.customAnalytics).toBe(true);
     expect(e.customPortal).toBe(true);

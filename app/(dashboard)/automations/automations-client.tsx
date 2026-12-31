@@ -18,6 +18,7 @@ import {
   listKnowledgeEntries,
   type KnowledgeEntryRow,
 } from "@/lib/actions/knowledge-entries";
+import { listQuotes, setQuotePrice, sendQuote, setQuoteResponse, type QuoteRow } from "@/lib/actions/quotes";
 import type {
   AutomationType,
   SmsFollowUpConfig,
@@ -878,15 +879,169 @@ function AlertsBanner({
   );
 }
 
+function QuotePriceForm({ quote, onSaved }: { quote: QuoteRow; onSaved: () => void }) {
+  const [low, setLow] = useState("");
+  const [high, setHigh] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function submit() {
+    setError(null);
+    const lowNum = Number(low);
+    const highNum = Number(high);
+    startTransition(async () => {
+      const result = await setQuotePrice(quote.id, lowNum, highNum);
+      if (result && "error" in result) {
+        setError(result.error);
+        return;
+      }
+      onSaved();
+    });
+  }
+
+  return (
+    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+      <input
+        type="number"
+        min={0}
+        placeholder="Low $"
+        value={low}
+        onChange={(e) => setLow(e.target.value)}
+        style={{ width: 90 }}
+      />
+      <span className="sub">to</span>
+      <input
+        type="number"
+        min={0}
+        placeholder="High $"
+        value={high}
+        onChange={(e) => setHigh(e.target.value)}
+        style={{ width: 90 }}
+      />
+      <button type="button" className="btn soft" disabled={pending || !low || !high} onClick={submit}>
+        {pending ? "Saving…" : "Save price"}
+      </button>
+      {error && <span className="err">{error}</span>}
+    </div>
+  );
+}
+
+function QuotesPanel({ quotes, canManage, onChanged }: { quotes: QuoteRow[]; canManage: boolean; onChanged: () => void }) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (quotes.length === 0) return null;
+
+  async function handleSend(id: string) {
+    setBusyId(id);
+    setError(null);
+    const result = await sendQuote(id);
+    setBusyId(null);
+    if (result && "error" in result) {
+      setError(result.error);
+      return;
+    }
+    onChanged();
+  }
+
+  async function handleResponse(id: string, accepted: boolean) {
+    setBusyId(id);
+    setError(null);
+    const result = await setQuoteResponse(id, accepted);
+    setBusyId(null);
+    if (result && "error" in result) {
+      setError(result.error);
+      return;
+    }
+    onChanged();
+  }
+
+  const statusLabel: Record<QuoteRow["status"], string> = {
+    needs_review: "Needs review",
+    ready: "Ready to send",
+    sent: "Sent",
+    delivered: "Delivered",
+    accepted: "Accepted",
+    declined: "Declined",
+  };
+
+  return (
+    <section className="card" style={{ marginBottom: 18 }}>
+      <h2 style={{ marginTop: 0 }}>Quotes</h2>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        {quotes.map((q) => (
+          <li key={q.id} className="conn" style={{ marginBottom: 8, alignItems: "flex-start" }}>
+            <div style={{ flex: 1 }}>
+              <span className={q.status === "needs_review" ? "chip bad" : "chip"}>{statusLabel[q.status]}</span>{" "}
+              <b>{q.customerName || "Unknown caller"}</b> {q.customerPhone ? `· ${q.customerPhone}` : ""}
+              <p className="sub" style={{ margin: "4px 0 0" }}>
+                {q.service}
+                {q.jobDescription ? ` — ${q.jobDescription}` : ""}
+                {q.location ? ` · ${q.location}` : ""}
+              </p>
+              {q.priceLow !== null && q.priceHigh !== null ? (
+                <p className="sub" style={{ margin: "2px 0 0" }}>
+                  Estimate: ${q.priceLow}
+                  {q.priceHigh !== q.priceLow ? ` to $${q.priceHigh}` : ""}
+                </p>
+              ) : (
+                q.reviewReason && (
+                  <p className="sub" style={{ margin: "2px 0 0" }}>
+                    {q.reviewReason}
+                  </p>
+                )
+              )}
+              {canManage && q.status === "needs_review" && (
+                <QuotePriceForm quote={q} onSaved={onChanged} />
+              )}
+            </div>
+            {canManage && q.status === "ready" && (
+              <button type="button" className="btn soft" disabled={busyId === q.id} onClick={() => handleSend(q.id)}>
+                {busyId === q.id ? "Sending…" : "Send quote"}
+              </button>
+            )}
+            {canManage && (q.status === "sent" || q.status === "delivered") && (
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn soft"
+                  disabled={busyId === q.id}
+                  onClick={() => handleResponse(q.id, true)}
+                >
+                  Mark accepted
+                </button>
+                <button
+                  type="button"
+                  className="btn soft"
+                  disabled={busyId === q.id}
+                  onClick={() => handleResponse(q.id, false)}
+                >
+                  Mark declined
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // Spec grouping for the redesigned page: customer value classification is
 // the featured hero card; everything else is grouped by when it acts.
-const DURING_CALL_TYPES: AutomationType[] = ["repeat_customer_id", "custom_knowledge", "urgent_escalation"];
+const DURING_CALL_TYPES: AutomationType[] = ["repeat_customer_id", "custom_knowledge", "urgent_escalation", "auto_quoting"];
 const AFTER_CALL_TYPES: AutomationType[] = ["sms_follow_up", "job_reminders", "post_service_follow_up"];
 
 export function AutomationsClient({
   initialCards,
   initialAlerts,
   initialEntries,
+  initialQuotes,
   canManage,
   canResolveAlerts,
   loadError,
@@ -894,6 +1049,7 @@ export function AutomationsClient({
   initialCards: AutomationCardData[];
   initialAlerts: UrgentAlertRow[];
   initialEntries: KnowledgeEntryRow[];
+  initialQuotes: QuoteRow[];
   canManage: boolean;
   canResolveAlerts: boolean;
   loadError?: string | null;
@@ -901,6 +1057,7 @@ export function AutomationsClient({
   const [cards, setCards] = useState(initialCards);
   const [alerts, setAlerts] = useState(initialAlerts);
   const [entries, setEntries] = useState(initialEntries);
+  const [quotes, setQuotes] = useState(initialQuotes);
   const [togglingType, setTogglingType] = useState<AutomationType | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [lockedCard, setLockedCard] = useState<AutomationCardData | null>(null);
@@ -913,6 +1070,11 @@ export function AutomationsClient({
   async function refreshEntries() {
     const result = await listKnowledgeEntries();
     if (!("error" in result)) setEntries(result);
+  }
+
+  async function refreshQuotes() {
+    const result = await listQuotes();
+    if (!("error" in result)) setQuotes(result);
   }
 
   async function handleToggle(type: AutomationType, enabled: boolean) {
@@ -955,6 +1117,13 @@ export function AutomationsClient({
             &quot;Returning&quot; badge and value tier on the Customer Base page.
           </p>
         );
+      case "auto_quoting":
+        return (
+          <p className="sub" style={{ marginTop: 0 }}>
+            No settings needed — prices come straight from the service prices you&apos;ve set in Business Knowledge.
+            Generated quotes show up in the Quotes list below.
+          </p>
+        );
       default:
         return null;
     }
@@ -995,6 +1164,7 @@ export function AutomationsClient({
         </p>
       )}
       <AlertsBanner alerts={alerts} canResolve={canResolveAlerts} onResolve={handleResolveAlert} />
+      <QuotesPanel quotes={quotes} canManage={canManage} onChanged={refreshQuotes} />
       {toggleError && (
         <p className="err" role="alert" style={{ marginBottom: 12 }}>
           {toggleError}

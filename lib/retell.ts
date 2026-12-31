@@ -188,6 +188,56 @@ export function saveCallerDetailsTool(webhookUrl: string): CustomTool {
   };
 }
 
+// A third real-world action alongside book_appointment and
+// save_caller_details: price a job on the call using the business's own
+// configured service prices (Business Knowledge), rather than booking
+// anything. Always attached during provisioning, same reasoning as the
+// other two tools — if the business hasn't turned on automatic quoting (or
+// its plan doesn't include it), the webhook itself tells the agent to take
+// a message instead, so the tool's presence doesn't depend on that being
+// enabled first.
+export function requestQuoteTool(webhookUrl: string): CustomTool {
+  return {
+    type: "custom",
+    name: "request_quote",
+    description:
+      "Call this when the caller asks how much a job would cost, before offering to book anything. Ask what the job is, a brief description of it, and the address if it's relevant to price — then call this. If it can't give a firm number, let the caller know someone will follow up with a price instead.",
+    url: webhookUrl,
+    method: "POST",
+    parameters: {
+      type: "object",
+      required: ["service", "job_description"],
+      properties: {
+        customer_name: { type: "string", description: "The caller's full name, if they've given it." },
+        customer_phone: {
+          type: "string",
+          description: "A callback phone number for the caller, if different from their caller ID.",
+        },
+        customer_email: {
+          type: "string",
+          description: "The caller's email address, only if they gave one.",
+        },
+        service: {
+          type: "string",
+          description: "The job or service they want priced, in a few words, e.g. 'drain cleaning'.",
+        },
+        job_description: {
+          type: "string",
+          description: "A short description of the job as the caller described it.",
+        },
+        location: {
+          type: "string",
+          description: "The address the job would be at, if the caller gave one.",
+        },
+      },
+    },
+    speak_during_execution: true,
+    execution_message_description: "A short, natural line letting the caller know you're working out a price.",
+    speak_after_execution: true,
+    timeout_ms: 15000,
+  };
+}
+
 export type CreateLlmInput = {
   generalPrompt: string;
   beginMessage: string;

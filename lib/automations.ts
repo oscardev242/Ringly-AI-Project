@@ -15,7 +15,8 @@ export type AutomationType =
   | "urgent_escalation"
   | "custom_knowledge"
   | "repeat_customer_id"
-  | "customer_value";
+  | "customer_value"
+  | "auto_quoting";
 
 export type SmsFollowUpConfig = {
   delayMinutes: number;
@@ -50,6 +51,11 @@ export type UrgentEscalationConfig = {
 
 export type CustomKnowledgeConfig = Record<string, never>;
 export type RepeatCustomerIdConfig = Record<string, never>;
+// No config needed — a quote is always captured as 'needs_review' or
+// 'ready' and always sent by an explicit dashboard action (see
+// lib/actions/quotes.ts's sendQuote), never auto-texted the moment it's
+// generated. The only control this automation has is enabled/disabled.
+export type AutoQuotingConfig = Record<string, never>;
 
 export type CustomerValueConfig = {
   highMinCompletedJobs: number;
@@ -65,6 +71,7 @@ export type AutomationConfigMap = {
   custom_knowledge: CustomKnowledgeConfig;
   repeat_customer_id: RepeatCustomerIdConfig;
   customer_value: CustomerValueConfig;
+  auto_quoting: AutoQuotingConfig;
 };
 
 export const AUTOMATION_DEFAULTS: AutomationConfigMap = {
@@ -97,6 +104,7 @@ export const AUTOMATION_DEFAULTS: AutomationConfigMap = {
   },
   custom_knowledge: {},
   repeat_customer_id: {},
+  auto_quoting: {},
   customer_value: {
     highMinCompletedJobs: 3,
     lowMaxCalls: 1,
@@ -128,6 +136,11 @@ export const AUTOMATION_META: Record<AutomationType, { label: string; descriptio
   repeat_customer_id: {
     label: "Repeat customer identification",
     description: "Recognises returning callers by phone number and gives the receptionist their history.",
+  },
+  auto_quoting: {
+    label: "Automatic quoting",
+    description:
+      "Lets the receptionist price a job live on the call using the service prices you've set in Business Knowledge, then shows it in your dashboard to review and send.",
   },
   customer_value: {
     label: "Customer value classification",
