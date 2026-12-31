@@ -41,7 +41,8 @@ export async function proxy(request: NextRequest) {
 
   const isPublic =
     PUBLIC_PATHS.some((path) => request.nextUrl.pathname === path) ||
-    request.nextUrl.pathname.startsWith("/invite/");
+    request.nextUrl.pathname.startsWith("/invite/") ||
+    request.nextUrl.pathname.startsWith("/signup/");
 
   if (!session && !isPublic) {
     console.error("[proxy] redirecting to /login, no session for:", request.nextUrl.pathname);
