@@ -41,7 +41,13 @@ export async function proxy(request: NextRequest) {
 
   const isPublic =
     PUBLIC_PATHS.some((path) => request.nextUrl.pathname === path) ||
-    request.nextUrl.pathname.startsWith("/invite/");
+    request.nextUrl.pathname.startsWith("/invite/") ||
+    // Every /signup/* sub-page (check-email, custom-received, canceled,
+    // activating, payment-received) can be reached before a session exists
+    // — signUp() now always requires email confirmation first, so the
+    // immediate post-signup redirect to /signup/check-email always lands
+    // here with no session yet.
+    request.nextUrl.pathname.startsWith("/signup/");
 
   if (!session && !isPublic) {
     console.error("[proxy] redirecting to /login, no session for:", request.nextUrl.pathname);
