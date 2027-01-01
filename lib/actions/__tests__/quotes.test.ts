@@ -85,13 +85,27 @@ describe("setQuotePrice", () => {
   it("saves the price and moves the quote to ready", async () => {
     const mocks = await setup();
     mocks.getCurrentMembership.mockResolvedValue(STAFF as never);
-    const supabase = makeSupabaseMock([{ data: null, error: null }]);
+    const supabase = makeSupabaseMock([{ data: [{ id: "quote-1" }], error: null }]);
     mocks.createClient.mockResolvedValue(supabase as never);
 
     const { setQuotePrice } = await import("@/lib/actions/quotes");
     const result = await setQuotePrice("quote-1", 100, 200);
 
     expect(result).toEqual({ success: true });
+  });
+
+  it("refuses to report success when the quote wasn't actually awaiting a price (e.g. already priced)", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF as never);
+    // The update's own `status = 'needs_review'` filter matched no row —
+    // PostgREST returns an empty array, not an error, for that.
+    const supabase = makeSupabaseMock([{ data: [], error: null }]);
+    mocks.createClient.mockResolvedValue(supabase as never);
+
+    const { setQuotePrice } = await import("@/lib/actions/quotes");
+    const result = await setQuotePrice("quote-1", 100, 200);
+
+    expect(result).toEqual({ error: "This quote isn't awaiting a price anymore. Refresh to see its current status." });
   });
 });
 
@@ -132,7 +146,7 @@ describe("sendQuote", () => {
     mocks.getCurrentMembership.mockResolvedValue(OWNER as never);
     const supabase = makeSupabaseMock([
       { data: { id: "quote-1", customer_id: "cust-1", customer_phone: "+15551234567", customer_email: null, service: "Drain cleaning", job_description: "Slow sink", price_low: 150, price_high: 250, status: "ready" }, error: null },
-      { data: null, error: null }, // status update
+      { data: [{ id: "quote-1" }], error: null }, // status update
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.sendCustomerText.mockResolvedValue({ success: true });
@@ -143,6 +157,22 @@ describe("sendQuote", () => {
     expect(result).toEqual({ success: true });
     expect(mocks.sendCustomerText).toHaveBeenCalledWith("cust-1", expect.stringContaining("$150 to $250"));
     expect(mocks.sendCustomerEmail).not.toHaveBeenCalled();
+  });
+
+  it("never reports a quote as sent when the text actually went out but the status update silently affected no row", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(OWNER as never);
+    const supabase = makeSupabaseMock([
+      { data: { id: "quote-1", customer_id: "cust-1", customer_phone: "+15551234567", customer_email: null, service: "Drain cleaning", job_description: null, price_low: 150, price_high: 250, status: "ready" }, error: null },
+      { data: [], error: null }, // status update matched nothing
+    ]);
+    mocks.createClient.mockResolvedValue(supabase as never);
+    mocks.sendCustomerText.mockResolvedValue({ success: true });
+
+    const { sendQuote } = await import("@/lib/actions/quotes");
+    const result = await sendQuote("quote-1");
+
+    expect(result).toEqual({ error: "Sent the quote, but couldn't update its status here. Refresh to check." });
   });
 
   it("surfaces a failed send instead of marking the quote sent", async () => {
@@ -158,5 +188,47 @@ describe("sendQuote", () => {
     const result = await sendQuote("quote-1");
 
     expect(result).toEqual({ error: "This customer hasn't agreed to receive texts yet." });
+  });
+});
+
+describe("setQuoteResponse", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("requires a signed-in user", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(null);
+
+    const { setQuoteResponse } = await import("@/lib/actions/quotes");
+    const result = await setQuoteResponse("quote-1", true);
+
+    expect(result).toEqual({ error: "Not signed in." });
+  });
+
+  it("marks a sent quote accepted", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF as never);
+    const supabase = makeSupabaseMock([{ data: [{ id: "quote-1" }], error: null }]);
+    mocks.createClient.mockResolvedValue(supabase as never);
+
+    const { setQuoteResponse } = await import("@/lib/actions/quotes");
+    const result = await setQuoteResponse("quote-1", true);
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("never reports success for a quote that isn't actually awaiting a response (not sent, or already answered)", async () => {
+    const mocks = await setup();
+    mocks.getCurrentMembership.mockResolvedValue(STAFF as never);
+    // The `.in("status", ["sent", "delivered"])` filter matched nothing —
+    // e.g. the quote is still "ready" or was already "accepted".
+    const supabase = makeSupabaseMock([{ data: [], error: null }]);
+    mocks.createClient.mockResolvedValue(supabase as never);
+
+    const { setQuoteResponse } = await import("@/lib/actions/quotes");
+    const result = await setQuoteResponse("quote-1", true);
+
+    expect(result).toEqual({
+      error: "This quote isn't awaiting a response — it may have already been marked, or hasn't been sent yet.",
+    });
   });
 });

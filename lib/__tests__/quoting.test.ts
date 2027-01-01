@@ -41,4 +41,35 @@ describe("matchServicePrice", () => {
     expect(result.needsReview).toBe(true);
     expect(result.priceLow).toBeNull();
   });
+
+  it("flags for manual review instead of guessing when a service name is configured more than once", () => {
+    const result = matchServicePrice(
+      [
+        { name: "Drain cleaning", from: "150", to: "250" },
+        { name: "Drain cleaning", from: "300", to: "400" },
+      ],
+      "Drain cleaning",
+    );
+    expect(result.needsReview).toBe(true);
+    expect(result.priceLow).toBeNull();
+    expect(result.priceHigh).toBeNull();
+    expect(result.matchedServiceName).toBe("Drain cleaning");
+    expect(result.reviewReason).toMatch(/more than once/i);
+  });
+
+  it("treats whitespace-only pricing the same as empty — priced on request", () => {
+    const result = matchServicePrice([{ name: "Custom job", from: "   ", to: "  " }], "Custom job");
+    expect(result.needsReview).toBe(true);
+    expect(result.priceLow).toBeNull();
+  });
+
+  it("parses a price with currency symbols and thousands separators", () => {
+    // parsePrice strips everything but digits and '.', so a comma thousands
+    // separator silently vanishes rather than being treated as a decimal —
+    // "$1,200" becomes 1200, not 1.200. Documenting this rather than a bug:
+    // nothing in Business Knowledge's free-text price fields uses commas.
+    const result = matchServicePrice([{ name: "Water heater install", from: "$1,200", to: "$1,800" }], "Water heater install");
+    expect(result.priceLow).toBe(1200);
+    expect(result.priceHigh).toBe(1800);
+  });
 });

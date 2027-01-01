@@ -91,15 +91,22 @@ export async function setQuotePrice(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  // Scoped to needs_review so this can only fill in a missing price, never
+  // silently overwrite a price that's already ready, sent or responded to.
+  const { data, error } = await supabase
     .from("quotes")
     .update({ price_low: priceLow, price_high: priceHigh, status: "ready", review_reason: null, updated_at: new Date().toISOString() })
     .eq("id", quoteId)
-    .eq("business_id", membership.businessId);
+    .eq("business_id", membership.businessId)
+    .eq("status", "needs_review")
+    .select("id");
 
   if (error) {
     console.error("[setQuotePrice] update failed:", error);
     return { error: "Couldn't save this price." };
+  }
+  if (!data || data.length === 0) {
+    return { error: "This quote isn't awaiting a price anymore. Refresh to see its current status." };
   }
 
   revalidatePath("/automations");
@@ -186,13 +193,15 @@ export async function sendQuote(quoteId: string): Promise<ActionState> {
 
   if (sendError) return { error: sendError };
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("quotes")
     .update({ status: "sent", sent_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-    .eq("id", quoteId);
+    .eq("id", quoteId)
+    .eq("business_id", membership.businessId)
+    .select("id");
 
-  if (error) {
-    console.error("[sendQuote] status update failed:", error);
+  if (error || !data || data.length === 0) {
+    if (error) console.error("[sendQuote] status update failed:", error);
     return { error: "Sent the quote, but couldn't update its status here. Refresh to check." };
   }
 
@@ -210,7 +219,7 @@ export async function setQuoteResponse(quoteId: string, accepted: boolean): Prom
   if (roleError) return { error: roleError };
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("quotes")
     .update({
       status: accepted ? "accepted" : "declined",
@@ -219,11 +228,15 @@ export async function setQuoteResponse(quoteId: string, accepted: boolean): Prom
     })
     .eq("id", quoteId)
     .eq("business_id", membership.businessId)
-    .in("status", ["sent", "delivered"]);
+    .in("status", ["sent", "delivered"])
+    .select("id");
 
   if (error) {
     console.error("[setQuoteResponse] update failed:", error);
     return { error: "Couldn't update this quote." };
+  }
+  if (!data || data.length === 0) {
+    return { error: "This quote isn't awaiting a response — it may have already been marked, or hasn't been sent yet." };
   }
 
   revalidatePath("/automations");

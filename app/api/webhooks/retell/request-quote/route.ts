@@ -156,12 +156,18 @@ export async function POST(request: Request) {
     return toolResult({ quoted: false, reason: "Something went wrong working that out. Take a message instead." });
   }
 
-  await supabase.from("notifications").insert({
+  const { error: notificationError } = await supabase.from("notifications").insert({
     business_id: businessId,
     type: "quote_ready",
     title: priced.needsReview ? "A quote needs your review" : "A new quote is ready to send",
     body: `${customerName ?? "A caller"} asked about ${service}.`,
   });
+  if (notificationError) {
+    // Non-fatal — the quote itself is already saved and will show up in the
+    // dashboard's Quotes list regardless. Log it so a broken notification
+    // pipeline doesn't go unnoticed.
+    console.error("[webhooks/retell/request-quote] notification insert failed:", notificationError);
+  }
 
   return toolResult({
     quoted: true,

@@ -30,9 +30,9 @@ function parsePrice(raw: string): number | null {
 // flagged for manual review instead of guessed.
 export function matchServicePrice(services: ServiceDraft[], requestedService: string): QuotePriceResult {
   const needle = requestedService.trim().toLowerCase();
-  const match = services.find((s) => s.name.trim().toLowerCase() === needle);
+  const matches = services.filter((s) => s.name.trim().toLowerCase() === needle);
 
-  if (!match) {
+  if (matches.length === 0) {
     return {
       matchedServiceName: null,
       priceLow: null,
@@ -42,6 +42,20 @@ export function matchServicePrice(services: ServiceDraft[], requestedService: st
     };
   }
 
+  // Business Knowledge doesn't enforce unique service names — two entries
+  // with the same name is conflicting pricing info, not a service to guess
+  // between. Flag it rather than silently using whichever came first.
+  if (matches.length > 1) {
+    return {
+      matchedServiceName: matches[0].name,
+      priceLow: null,
+      priceHigh: null,
+      needsReview: true,
+      reviewReason: `"${matches[0].name}" is configured more than once in Business Knowledge with possibly different prices — fix the duplicate there, or price this quote manually.`,
+    };
+  }
+
+  const match = matches[0];
   const low = parsePrice(match.from);
   const high = parsePrice(match.to);
 
