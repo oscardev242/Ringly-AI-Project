@@ -20,12 +20,14 @@ export function formatPhoneNumber(e164: string): string {
   return `(${match[1]}) ${match[2]}-${match[3]}`;
 }
 
-// Toll-free is the only number type this panel offers — it's the one that
-// supports the simple, self-serve SMS verification below; a local number
-// would need full A2P 10DLC registration done directly in the Twilio
-// Console, outside Ringly. Kept as a plain constant (not user-facing
-// wording anywhere) rather than exposing the "toll-free" term in the UI.
-const NUMBER_TYPE: UsNumberType = "tollfree";
+// Local numbers only — texting from one still needs full A2P 10DLC
+// registration done directly in the Twilio Console (outside Ringly; there's
+// no self-serve flow for that here, unlike toll-free's SMS verification
+// panel in phone-numbers.tsx, which only renders for a tollfree connection
+// and so is simply absent for a local one). Kept as a plain constant (not
+// user-facing wording anywhere) rather than exposing the "local"/"toll-free"
+// distinction in the UI.
+const NUMBER_TYPE: UsNumberType = "local";
 
 function PurchaseConfirm({
   number,
@@ -113,6 +115,7 @@ function PurchaseConfirm({
 // once a purchase completes (`onPurchased`); every status row elsewhere on
 // the page updates on its own once Next revalidates this path.
 export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) {
+  const [areaCode, setAreaCode] = useState("");
   const [results, setResults] = useState<AvailableNumber[] | null>(null);
   const [confirming, setConfirming] = useState<AvailableNumber | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +125,7 @@ export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) 
     setError(null);
     setConfirming(null);
     startTransition(async () => {
-      const res = await searchNumbers("", NUMBER_TYPE);
+      const res = await searchNumbers(areaCode, NUMBER_TYPE);
       if ("error" in res) {
         setError(res.error);
         setResults(null);
@@ -135,11 +138,19 @@ export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) 
   return (
     <div>
       <p className="sub" style={{ marginBottom: 10 }}>
-        Finds you a US business number that works for both calls and texts. This only looks up what&apos;s available
-        — nothing is purchased until you confirm a specific number and its price on the next step.
+        Finds you a local business number that works for both calls and texts. This only looks up what&apos;s
+        available — nothing is purchased until you confirm a specific number and its price on the next step.
       </p>
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending}>
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder="Area code"
+          value={areaCode}
+          onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, "").slice(0, 3))}
+          style={{ width: 90 }}
+        />
+        <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending || areaCode.length !== 3}>
           Search
         </button>
       </div>
