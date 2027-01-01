@@ -1,7 +1,12 @@
 import type { PhoneStatus } from "@/lib/actions/phone";
 import type { RetellConnectionStatus } from "@/lib/actions/retell-connection";
 import { VoiceServiceRow } from "./retell-connection-card";
-import { formatPhoneNumber } from "./phone-connect";
+
+function formatPhoneNumber(e164: string): string {
+  const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
+  if (!match) return e164;
+  return `(${match[1]}) ${match[2]}-${match[3]}`;
+}
 
 function PhoneIcon() {
   return (
