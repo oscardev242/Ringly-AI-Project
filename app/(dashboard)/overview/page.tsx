@@ -1,6 +1,25 @@
+import Link from "next/link";
 import { getCurrentMembership } from "@/lib/current-business";
 import { getOverviewData } from "@/lib/actions/overview";
+import { getOverviewBookingSummary } from "@/lib/actions/booking-summaries";
 import { AskRingly } from "./ask-ringly";
+
+// startsAt is stored in UTC; timeZone is the business's own (from
+// businesses.timezone), not the viewer's browser — so every member sees a
+// booking at the time it actually falls at the business, not at wherever
+// they happen to be looking at the dashboard from.
+function formatBookingTime(iso: string, timeZone: string): { time: string; day: string } {
+  const date = new Date(iso);
+  const dateKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone });
+  const day =
+    dateKey(date) === dateKey(new Date())
+      ? "Today"
+      : date.toLocaleDateString("en-AU", { timeZone, weekday: "long" });
+  return {
+    time: date.toLocaleTimeString("en-AU", { timeZone, hour: "numeric", minute: "2-digit" }),
+    day,
+  };
+}
 
 function formatPhoneNumber(e164: string | null): string {
   if (!e164) return "an unknown number";
@@ -83,9 +102,15 @@ const ClockIcon = (
 );
 
 export default async function OverviewPage() {
-  const [membership, result] = await Promise.all([getCurrentMembership(), getOverviewData()]);
+  const [membership, result, bookingSummaryResult] = await Promise.all([
+    getCurrentMembership(),
+    getOverviewData(),
+    getOverviewBookingSummary(),
+  ]);
   const loadError = result && "error" in result ? result.error : null;
   const data = result && "error" in result ? null : result;
+  const bookingSummaryError = "error" in bookingSummaryResult ? bookingSummaryResult.error : null;
+  const bookingSummary = "error" in bookingSummaryResult ? null : bookingSummaryResult;
 
   return (
     <div className="frame">
@@ -183,6 +208,78 @@ export default async function OverviewPage() {
           )}
         </section>
       </div>
+
+      <section className="card" style={{ marginTop: 24 }}>
+        <h2>Booking summaries</h2>
+        <p className="sub" style={{ marginTop: -4, marginBottom: 18 }}>
+          Jobs Ringly has booked for you.
+        </p>
+        {bookingSummaryError && (
+          <p className="err" role="alert">
+            {bookingSummaryError}
+          </p>
+        )}
+        {bookingSummary && (
+          <>
+            <div className="booking-stats">
+              <div className="booking-stat">
+                <strong>{bookingSummary.bookedToday}</strong>
+                <span>Booked today</span>
+              </div>
+              <div className="booking-stat">
+                <strong>{bookingSummary.bookedThisWeek}</strong>
+                <span>Booked this week</span>
+              </div>
+              <div className="booking-stat">
+                <strong>{bookingSummary.comingUpCount}</strong>
+                <span>Coming up</span>
+              </div>
+            </div>
+
+            {bookingSummary.nextUp.length > 0 && (
+              <>
+                <h3 style={{ marginTop: 20, marginBottom: 10 }}>Next up</h3>
+                <div className="stack" style={{ gap: 10 }}>
+                  {bookingSummary.nextUp.map((b) => {
+                    const { time, day } = formatBookingTime(b.startsAt, bookingSummary.timeZone);
+                    return (
+                      <Link href={`/bookings/${b.id}`} key={b.id} className="booking-row">
+                        <div className="booking-row-time">
+                          <b>{time}</b>
+                          <span className="sub">{day}</span>
+                        </div>
+                        <div className="booking-row-detail">
+                          <b>{b.customerName || "Information wasn't given"}</b>
+                          {b.service && <span> · {b.service}</span>}
+                        </div>
+                        <span className="chip ok">Confirmed</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {bookingSummary.nextUp.length === 0 && (
+              <p className="empty" style={{ marginTop: 14 }}>
+                No jobs booked by the AI receptionist yet — they&apos;ll show up here as soon as one is confirmed.
+              </p>
+            )}
+
+            <div className="split" style={{ marginTop: 20 }}>
+              {bookingSummary.comingUpCount > 0 && (
+                <span className="sub">
+                  Showing the next {Math.min(3, bookingSummary.nextUp.length)} of {bookingSummary.comingUpCount}{" "}
+                  bookings
+                </span>
+              )}
+              <Link href="/bookings" className="btn">
+                View all bookings →
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }

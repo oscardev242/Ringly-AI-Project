@@ -1089,6 +1089,72 @@
 .ringly-app .play:hover {
   background: var(--lav);
 }
+.ringly-app .booking-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.ringly-app .booking-stat {
+  background: var(--page);
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+.ringly-app .booking-stat strong {
+  display: block;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.ringly-app .booking-stat span {
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.ringly-app .booking-row {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.ringly-app .booking-row:hover {
+  border-color: var(--edge);
+  background: var(--page);
+}
+.ringly-app .booking-row-time b {
+  display: block;
+}
+.ringly-app .booking-list-row {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 16px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px;
+  color: inherit;
+  text-decoration: none;
+}
+.ringly-app .booking-list-row:hover {
+  border-color: var(--edge);
+  background: var(--page);
+}
+.ringly-app .booking-list-time b {
+  display: block;
+  font-size: 16px;
+}
+.ringly-app .booking-list-detail {
+  display: grid;
+  gap: 2px;
+}
+.ringly-app .booking-list-service {
+  color: var(--violet);
+  font-weight: 550;
+}
 .ringly-app .voice-rows {
   display: grid;
   gap: 14px;

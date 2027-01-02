@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/current-business";
 import { getBusinessPlanId } from "@/lib/plan-limits";
 import { getPlan } from "@/lib/plans";
+import { BUSINESS_TYPE_LABELS } from "@/lib/business-types";
 
 const DAY = 86400000;
 
@@ -19,16 +20,6 @@ export type ProfileOverview = {
   openDaysLabel: string;
   planName: string;
   memberSinceIso: string;
-};
-
-const BUSINESS_TYPE_LABELS: Record<string, string> = {
-  plumbing: "Plumbing",
-  electrical: "Electrical",
-  hvac: "HVAC",
-  roofing: "Roofing",
-  locksmith: "Locksmith",
-  pest_control: "Pest control",
-  other: "Other",
 };
 
 const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

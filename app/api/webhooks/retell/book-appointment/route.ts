@@ -191,6 +191,7 @@ export async function POST(request: Request) {
     endsAt: endsAtDate.toISOString(),
     timeZone,
     bookedBy: "ringly",
+    retellCallId: call.call_id ?? null,
   });
 
   if ("error" in result) {

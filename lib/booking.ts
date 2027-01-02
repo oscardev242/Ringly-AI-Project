@@ -16,6 +16,10 @@ export type ConfirmBookingInput = {
   endsAt: string;
   timeZone: string;
   notes?: string | null;
+  // Retell's own call_id for the call that booked this, if any — lets the
+  // booking detail page offer a real "Listen to the call" link (joined
+  // against the calls table) instead of a fabricated one.
+  retellCallId?: string | null;
   // "ringly" = the AI receptionist confirmed this live on a call; "staff" =
   // someone on the dashboard added it. Only "ringly" bookings raise a
   // notification (see below) — a staff member booking it themselves already
@@ -142,6 +146,7 @@ export async function confirmBooking(
       ends_at: input.endsAt,
       booked_by: input.bookedBy,
       notes: input.notes ?? null,
+      retell_call_id: input.retellCallId ?? null,
     })
     .select("id")
     .single();
@@ -278,7 +283,7 @@ export async function rescheduleAppointmentCore(
 
   const { error } = await supabase
     .from("appointments")
-    .update({ starts_at: input.startsAt, ends_at: input.endsAt })
+    .update({ starts_at: input.startsAt, ends_at: input.endsAt, rescheduled_at: new Date().toISOString() })
     .eq("id", appointmentId);
   if (error) {
     console.error("[rescheduleAppointmentCore] appointments update failed:", error);

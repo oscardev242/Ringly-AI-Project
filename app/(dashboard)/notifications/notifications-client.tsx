@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { saveNotificationPreferences } from "@/lib/actions/notifications";
 import type { Channel, NotificationPrefs, NotificationRow } from "@/lib/actions/notifications";
-import type { BookingSummary } from "@/lib/actions/booking-summaries";
 import { ALERT_TYPES } from "@/lib/notification-types";
 
 function formatDate(iso: string): string {
@@ -12,18 +11,6 @@ function formatDate(iso: string): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  });
-}
-
-// startsAt is stored in UTC; timeZone is the business's own (from
-// businesses.timezone), not the viewer's browser — so every member sees a
-// booking at the time it actually falls at the business, not at wherever
-// they happen to be looking at the dashboard from.
-function formatInTimeZone(iso: string, timeZone: string): string {
-  return new Date(iso).toLocaleString("en-AU", {
-    timeZone,
-    dateStyle: "medium",
-    timeStyle: "short",
   });
 }
 
@@ -40,17 +27,11 @@ export function NotificationsClient({
   notificationsError,
   initialPrefs,
   prefsError,
-  bookingSummaries,
-  bookingSummariesError,
-  businessTimeZone,
 }: {
   initialNotifications: NotificationRow[];
   notificationsError: string | null;
   initialPrefs: NotificationPrefs | null;
   prefsError: string | null;
-  bookingSummaries: BookingSummary[];
-  bookingSummariesError: string | null;
-  businessTimeZone: string;
 }) {
   const [prefs, setPrefs] = useState<NotificationPrefs>(initialPrefs ?? emptyPrefs());
   const [saveError, setSaveError] = useState<string | null>(prefsError);
@@ -154,57 +135,6 @@ export function NotificationsClient({
           </div>
         </section>
       </div>
-      <section className="card" style={{ marginTop: 24 }}>
-        <h2>Booking summaries</h2>
-        <p className="sub" style={{ marginTop: -4, marginBottom: 14 }}>
-          Every job the AI receptionist confirms with a customer, newest first. Times are shown in{" "}
-          {businessTimeZone} — your business&apos;s local time.
-        </p>
-        {bookingSummariesError && (
-          <p className="err" role="alert">
-            {bookingSummariesError}
-          </p>
-        )}
-        {!bookingSummariesError && bookingSummaries.length === 0 && (
-          <p className="empty">
-            No jobs booked by the AI receptionist yet — they&apos;ll show up here as soon as one is confirmed.
-          </p>
-        )}
-        {!bookingSummariesError && bookingSummaries.length > 0 && (
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Phone</th>
-                  <th>Email</th>
-                  <th>Job</th>
-                  <th>Location</th>
-                  <th>Booking time</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookingSummaries.map((b) => (
-                  <tr key={b.id}>
-                    <td>{b.customerName || "Unknown"}</td>
-                    <td>{b.customerPhone || "—"}</td>
-                    <td>{b.customerEmail || "—"}</td>
-                    <td>{b.service || "—"}</td>
-                    <td>{b.location || "—"}</td>
-                    <td>{formatInTimeZone(b.startsAt, businessTimeZone)}</td>
-                    <td>
-                      <span className={`chip ${b.status === "confirmed" ? "ok" : "bad"}`}>
-                        {b.status === "confirmed" ? "Confirmed" : "Cancelled"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </div>
   );
 }
