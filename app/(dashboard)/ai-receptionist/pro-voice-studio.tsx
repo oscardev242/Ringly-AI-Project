@@ -14,6 +14,7 @@ import { DEFAULT_BUILDER_CONFIG, type AgentBuilderConfig } from "@/lib/retell-ag
 import type { PremiumVoiceOption } from "@/lib/actions/phone";
 import type { PlanId } from "@/lib/plans";
 import { UpgradePopup } from "@/components/upgrade-popup";
+import { getVoiceCopy } from "@/lib/voice-copy";
 
 const TABS = ["Voice", "Conversation"] as const;
 type Tab = (typeof TABS)[number];
@@ -311,44 +312,53 @@ export function ProVoiceStudio({
             {filteredVoices.length === 0 ? (
               <p className="empty">Couldn&apos;t load premium voices from Retell right now.</p>
             ) : (
-              <div className="rows">
-                {filteredVoices.map((v) => (
-                  <div className="conn" key={v.voiceId}>
-                    <button
-                      type="button"
-                      className="play"
-                      aria-label={playingId === v.voiceId ? `Playing ${v.name}` : `Play ${v.name}`}
-                      onClick={() => playVoice(v)}
-                    >
-                      {playingId === v.voiceId ? (
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <rect x="6" y="5" width="4" height="14" rx="1" />
-                          <rect x="14" y="5" width="4" height="14" rx="1" />
-                        </svg>
-                      ) : (
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M7 4.5v15l13-7.5-13-7.5z" />
-                        </svg>
-                      )}
-                    </button>
-                    <div>
-                      <b>{v.name}</b>
-                      <br />
-                      <span className="sub">
-                        {v.accent} {v.gender}, {v.descriptor}
-                      </span>
+              <div className="voice-rows">
+                {filteredVoices.map((v) => {
+                  const copy = getVoiceCopy(v.voiceId);
+                  const isActive = activeProfileVoiceId === v.voiceId;
+                  return (
+                    <div className={`voice-card${isActive ? " active" : ""}`} key={v.voiceId}>
+                      <button
+                        type="button"
+                        className="play"
+                        aria-label={playingId === v.voiceId ? `Playing ${v.name}` : `Play ${v.name}`}
+                        onClick={() => playVoice(v)}
+                      >
+                        {playingId === v.voiceId ? (
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="6" y="5" width="4" height="14" rx="1" />
+                            <rect x="14" y="5" width="4" height="14" rx="1" />
+                          </svg>
+                        ) : (
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M7 4.5v15l13-7.5-13-7.5z" />
+                          </svg>
+                        )}
+                      </button>
+                      <div>
+                        <div className="voice-name">
+                          <b>{v.name}</b>
+                          <span className={`tag tag-${copy.tagColor}`}>{copy.tag}</span>
+                        </div>
+                        <p className="voice-desc">{copy.description}</p>
+                        <div className="voice-chips">
+                          <span className="chip">{v.gender}</span>
+                          {copy.ageRange && <span className="chip">{copy.ageRange}</span>}
+                          <span className="chip best">{copy.bestFor}</span>
+                        </div>
+                      </div>
+                      <div className="row">
+                        {isActive ? (
+                          <span className="chip ok">In use</span>
+                        ) : (
+                          <button className="btn soft" type="button" disabled={isPending} onClick={() => useVoice(v)}>
+                            {pendingVoiceId === v.voiceId ? "Using…" : "Use"}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="row">
-                      {activeProfileVoiceId === v.voiceId ? (
-                        <span className="chip ok">Connected</span>
-                      ) : (
-                        <button className="btn soft" type="button" disabled={isPending} onClick={() => useVoice(v)}>
-                          {pendingVoiceId === v.voiceId ? "Using…" : "Use"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

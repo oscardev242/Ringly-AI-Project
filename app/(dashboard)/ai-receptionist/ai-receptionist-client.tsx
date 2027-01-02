@@ -8,6 +8,7 @@ import { useStandardVoice, type BusinessAgentRow } from "@/lib/actions/agents";
 import type { PremiumVoiceOption } from "@/lib/actions/phone";
 import type { PlanId } from "@/lib/plans";
 import { ProVoiceStudio } from "./pro-voice-studio";
+import { getVoiceCopy } from "@/lib/voice-copy";
 
 const TONES = ["Friendly", "Professional", "Brief"] as const;
 type Tone = (typeof TONES)[number];
@@ -127,53 +128,61 @@ export function AiReceptionistClient({
               Couldn&apos;t load voices from Retell right now.
             </p>
           ) : (
-            <div className="rows">
-              {voices.slice(0, 6).map((v) => (
-                <div className="conn" key={v.voice_id}>
-                  <button
-                    type="button"
-                    className="play"
-                    aria-label={
-                      playingVoiceId === v.voice_id ? `Playing ${v.voice_name}` : `Play ${v.voice_name}`
-                    }
-                    onClick={() => playVoice(v)}
-                    disabled={!v.preview_audio_url}
-                  >
-                    {playingVoiceId === v.voice_id ? (
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="6" y="5" width="4" height="14" rx="1" />
-                        <rect x="14" y="5" width="4" height="14" rx="1" />
-                      </svg>
-                    ) : (
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M7 4.5v15l13-7.5-13-7.5z" />
-                      </svg>
-                    )}
-                  </button>
-                  <div>
-                    <b>{v.voice_name}</b>
-                    <br />
-                    <span className="sub">
-                      {v.gender}
-                      {v.age ? `, ${v.age}` : ""}
-                    </span>
+            <div className="voice-rows">
+              {voices.map((v) => {
+                const copy = getVoiceCopy(v.voice_id);
+                const isActive = activeVoiceId === v.voice_id;
+                return (
+                  <div className={`voice-card${isActive ? " active" : ""}`} key={v.voice_id}>
+                    <button
+                      type="button"
+                      className="play"
+                      aria-label={
+                        playingVoiceId === v.voice_id ? `Playing ${v.voice_name}` : `Play ${v.voice_name}`
+                      }
+                      onClick={() => playVoice(v)}
+                      disabled={!v.preview_audio_url}
+                    >
+                      {playingVoiceId === v.voice_id ? (
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="6" y="5" width="4" height="14" rx="1" />
+                          <rect x="14" y="5" width="4" height="14" rx="1" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M7 4.5v15l13-7.5-13-7.5z" />
+                        </svg>
+                      )}
+                    </button>
+                    <div>
+                      <div className="voice-name">
+                        <b>{v.voice_name}</b>
+                        <span className={`tag tag-${copy.tagColor}`}>{copy.tag}</span>
+                      </div>
+                      <p className="voice-desc">{copy.description}</p>
+                      <div className="voice-chips">
+                        <span className="chip">{v.gender}</span>
+                        {copy.ageRange && <span className="chip">{copy.ageRange}</span>}
+                        <span className="chip best">{copy.bestFor}</span>
+                      </div>
+                    </div>
+                    <div className="row">
+                      {isActive ? (
+                        <span className="chip ok">In use</span>
+                      ) : (
+                        <button
+                          className="btn soft"
+                          type="button"
+                          disabled={switchingVoiceId === v.voice_id}
+                          onClick={() => useStandard(v)}
+                        >
+                          {switchingVoiceId === v.voice_id ? "Using…" : "Use"}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="row">
-                    {activeVoiceId === v.voice_id ? (
-                      <span className="chip ok">Connected</span>
-                    ) : (
-                      <button
-                        className="btn soft"
-                        type="button"
-                        disabled={switchingVoiceId === v.voice_id}
-                        onClick={() => useStandard(v)}
-                      >
-                        {switchingVoiceId === v.voice_id ? "Using…" : "Use"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
           {voiceError && (

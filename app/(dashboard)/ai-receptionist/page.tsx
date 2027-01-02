@@ -95,7 +95,7 @@ export default async function AiReceptionistPage() {
   const activePremiumVoice = activeKind === "pro" ? premiumMatch : activeKind === "standard" ? undefined : premiumMatch;
   const activeVoiceDisplayName = activeStandardVoice?.voice_name ?? activePremiumVoice?.name ?? activeAgentName ?? null;
   const activeVoiceDescriptor = activeStandardVoice
-    ? `${activeStandardVoice.gender}, ${activeStandardVoice.provider}${activeStandardVoice.age ? `, ${activeStandardVoice.age}` : ""}`
+    ? `${activeStandardVoice.gender}${activeStandardVoice.age ? `, ${activeStandardVoice.age}` : ""}`
     : activePremiumVoice
       ? `${activePremiumVoice.accent} ${activePremiumVoice.gender}, ${activePremiumVoice.descriptor}`
       : null;

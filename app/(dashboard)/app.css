@@ -1089,6 +1089,81 @@
 .ringly-app .play:hover {
   background: var(--lav);
 }
+.ringly-app .voice-rows {
+  display: grid;
+  gap: 14px;
+}
+.ringly-app .voice-card {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 14px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+}
+.ringly-app .voice-card.active {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 1px var(--violet);
+}
+.ringly-app .voice-card .play {
+  margin-top: 2px;
+}
+.ringly-app .voice-card .voice-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ringly-app .voice-card .voice-desc {
+  margin: 8px 0 0;
+  color: var(--body);
+}
+.ringly-app .voice-card .voice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ringly-app .voice-card .voice-chips .chip {
+  background: #fff;
+  border: 1px solid var(--edge);
+  color: var(--body);
+}
+.ringly-app .voice-card .voice-chips .chip.best {
+  background: var(--lav);
+  border-color: var(--lav);
+  color: var(--violet);
+  font-weight: 600;
+}
+.ringly-app .voice-card .row {
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+.ringly-app .tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ringly-app .tag-blue {
+  background: #e3edfd;
+  color: #1c5cc7;
+}
+.ringly-app .tag-orange {
+  background: #fdecd6;
+  color: #b4690e;
+}
+.ringly-app .tag-green {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.ringly-app .tag-purple {
+  background: var(--lav);
+  color: var(--violet);
+}
 .ringly-app .play svg {
   width: 16px;
   height: 16px;
