@@ -331,7 +331,7 @@ export function SignupClient({ plan }: { plan: Plan }) {
                     <b>Custom</b>
                   ) : (
                     <>
-                      <b>${plan.monthlyPrice}</b>
+                      <b>A${plan.monthlyPrice}</b>
                       <br />a month
                     </>
                   )}

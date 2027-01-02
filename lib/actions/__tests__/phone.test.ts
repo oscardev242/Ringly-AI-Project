@@ -11,9 +11,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 vi.mock("@/lib/twilio", () => ({
-  searchAvailableUsNumbers: vi.fn(),
+  searchAvailablePhoneNumbers: vi.fn(),
   purchasePhoneNumber: vi.fn(),
-  getUsNumberPricing: vi.fn(),
+  getNumberPricing: vi.fn(),
+  DEFAULT_NUMBER_COUNTRY: "AU",
 }));
 
 class MockRetellApiError extends Error {
@@ -90,7 +91,7 @@ const OWNER_MEMBERSHIP = {
   timezone: "UTC",
 };
 
-const VALID_NUMBER = "+12175551234";
+const VALID_NUMBER = "+61412345678";
 const VALID_PRICE = 1.15;
 
 describe("claimNumber", () => {
@@ -105,12 +106,12 @@ describe("claimNumber", () => {
 
   async function setup() {
     const { getCurrentMembership } = await import("@/lib/current-business");
-    const { purchasePhoneNumber, getUsNumberPricing } = await import("@/lib/twilio");
+    const { purchasePhoneNumber, getNumberPricing } = await import("@/lib/twilio");
     const { createClient } = await import("@/lib/supabase/server");
     return {
       getCurrentMembership: vi.mocked(getCurrentMembership),
       purchasePhoneNumber: vi.mocked(purchasePhoneNumber),
-      getUsNumberPricing: vi.mocked(getUsNumberPricing),
+      getNumberPricing: vi.mocked(getNumberPricing),
       createClient: vi.mocked(createClient),
     };
   }
@@ -126,14 +127,14 @@ describe("claimNumber", () => {
     expect(mocks.purchasePhoneNumber).not.toHaveBeenCalled();
   });
 
-  it("rejects a number that isn't a valid US E.164 number", async () => {
+  it("rejects a number that isn't a valid AU E.164 number", async () => {
     const mocks = await setup();
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
 
     const { claimNumber } = await import("@/lib/actions/phone");
     const res = await claimNumber("not-a-number", VALID_PRICE);
 
-    expect(res?.error).toMatch(/valid US phone number/i);
+    expect(res?.error).toMatch(/valid phone number/i);
     expect(mocks.purchasePhoneNumber).not.toHaveBeenCalled();
   });
 
@@ -152,7 +153,7 @@ describe("claimNumber", () => {
   it("refuses when the confirmed price doesn't match a fresh live quote", async () => {
     const mocks = await setup();
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
-    mocks.getUsNumberPricing.mockResolvedValue({ monthlyRental: 2.5, perMinuteInbound: 0.0085, currency: "USD" });
+    mocks.getNumberPricing.mockResolvedValue({ monthlyRental: 2.5, perMinuteInbound: 0.0085, currency: "USD" });
 
     const { claimNumber } = await import("@/lib/actions/phone");
     const res = await claimNumber(VALID_NUMBER, VALID_PRICE);
@@ -170,7 +171,7 @@ describe("claimNumber", () => {
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
-    mocks.getUsNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
+    mocks.getNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
 
     const { claimNumber } = await import("@/lib/actions/phone");
     const res = await claimNumber(VALID_NUMBER, VALID_PRICE);
@@ -189,7 +190,7 @@ describe("claimNumber", () => {
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
-    mocks.getUsNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
+    mocks.getNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
     mocks.purchasePhoneNumber.mockResolvedValue({
       sid: "PN1234567890",
       phoneNumber: VALID_NUMBER,
@@ -219,7 +220,7 @@ describe("claimNumber", () => {
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
-    mocks.getUsNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
+    mocks.getNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
     mocks.purchasePhoneNumber.mockRejectedValue(new Error("Twilio 500"));
 
     const { claimNumber } = await import("@/lib/actions/phone");
@@ -240,7 +241,7 @@ describe("claimNumber", () => {
     ]);
     mocks.createClient.mockResolvedValue(supabase as never);
     mocks.getCurrentMembership.mockResolvedValue(OWNER_MEMBERSHIP);
-    mocks.getUsNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
+    mocks.getNumberPricing.mockResolvedValue({ monthlyRental: VALID_PRICE, perMinuteInbound: 0.0085, currency: "USD" });
     mocks.purchasePhoneNumber.mockResolvedValue({
       sid: "PN1234567890",
       phoneNumber: VALID_NUMBER,

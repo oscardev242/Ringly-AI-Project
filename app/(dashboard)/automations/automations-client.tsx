@@ -41,7 +41,7 @@ const OUTCOME_LABELS: Record<string, string> = {
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-AU", {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -904,7 +904,7 @@ function QuotePriceForm({ quote, onSaved }: { quote: QuoteRow; onSaved: () => vo
       <input
         type="number"
         min={0}
-        placeholder="Low $"
+        placeholder="Low A$"
         value={low}
         onChange={(e) => setLow(e.target.value)}
         style={{ width: 90 }}
@@ -913,7 +913,7 @@ function QuotePriceForm({ quote, onSaved }: { quote: QuoteRow; onSaved: () => vo
       <input
         type="number"
         min={0}
-        placeholder="High $"
+        placeholder="High A$"
         value={high}
         onChange={(e) => setHigh(e.target.value)}
         style={{ width: 90 }}
@@ -986,8 +986,8 @@ function QuotesPanel({ quotes, canManage, onChanged }: { quotes: QuoteRow[]; can
               </p>
               {q.priceLow !== null && q.priceHigh !== null ? (
                 <p className="sub" style={{ margin: "2px 0 0" }}>
-                  Estimate: ${q.priceLow}
-                  {q.priceHigh !== q.priceLow ? ` to $${q.priceHigh}` : ""}
+                  Estimate: A${q.priceLow}
+                  {q.priceHigh !== q.priceLow ? ` to A$${q.priceHigh}` : ""}
                 </p>
               ) : (
                 q.reviewReason && (

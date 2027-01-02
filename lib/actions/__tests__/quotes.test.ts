@@ -155,7 +155,7 @@ describe("sendQuote", () => {
     const result = await sendQuote("quote-1");
 
     expect(result).toEqual({ success: true });
-    expect(mocks.sendCustomerText).toHaveBeenCalledWith("cust-1", expect.stringContaining("$150 to $250"));
+    expect(mocks.sendCustomerText).toHaveBeenCalledWith("cust-1", expect.stringContaining("A$150 to A$250"));
     expect(mocks.sendCustomerEmail).not.toHaveBeenCalled();
   });
 

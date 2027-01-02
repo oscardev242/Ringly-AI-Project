@@ -40,7 +40,7 @@ function formatPhoneNumber(e164: string | null): string {
 
 function formatDate(iso: string | null): string {
   if (!iso) return "Never";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-AU", { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function CustomerDetailsModal({

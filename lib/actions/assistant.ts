@@ -89,7 +89,7 @@ export async function askRingly(
       ?.map((a) => {
         const start = new Date(a.starts_at);
         const end = new Date(a.ends_at);
-        const when = start.toLocaleString("en-US", {
+        const when = start.toLocaleString("en-AU", {
           weekday: "short",
           month: "short",
           day: "numeric",
@@ -97,7 +97,7 @@ export async function askRingly(
           minute: "2-digit",
           timeZone: business?.timezone ?? "UTC",
         });
-        const endTime = end.toLocaleTimeString("en-US", {
+        const endTime = end.toLocaleTimeString("en-AU", {
           hour: "numeric",
           minute: "2-digit",
           timeZone: business?.timezone ?? "UTC",

@@ -28,11 +28,11 @@ function formatDate(iso: string | null): string {
   const date = new Date(iso);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return date.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
   }
   const diffDays = Math.round((now.getTime() - date.getTime()) / 86400000);
-  if (diffDays < 7) return date.toLocaleDateString("en-US", { weekday: "short" });
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (diffDays < 7) return date.toLocaleDateString("en-AU", { weekday: "short" });
+  return date.toLocaleDateString("en-AU", { month: "short", day: "numeric" });
 }
 
 function emptyInput(): CustomerInput {

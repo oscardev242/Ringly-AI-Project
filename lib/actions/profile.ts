@@ -136,11 +136,11 @@ function utcDayStart(d: Date): Date {
 }
 
 function shortDate(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString("en-AU", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 function fullDate(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString("en-AU", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 // Buckets [from, toExclusive) the same way the approved design does: one
@@ -173,7 +173,7 @@ function buildBuckets(from: Date, toExclusive: Date): { start: Date; end: Date; 
     buckets.push({
       start: d,
       end,
-      label: d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }),
+      label: d.toLocaleDateString("en-AU", { month: "short", year: "numeric", timeZone: "UTC" }),
     });
     d = end;
   }
@@ -181,7 +181,7 @@ function buildBuckets(from: Date, toExclusive: Date): { start: Date; end: Date; 
 }
 
 function localWeekdayAndMinutes(instant: Date, timeZone: string): { weekday: number; minutes: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat("en-AU", {
     timeZone,
     weekday: "short",
     hour: "2-digit",

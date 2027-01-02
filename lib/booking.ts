@@ -171,7 +171,7 @@ export async function confirmBooking(
   }
 
   if (input.bookedBy === "ringly") {
-    const whenLocal = new Date(input.startsAt).toLocaleString("en-US", {
+    const whenLocal = new Date(input.startsAt).toLocaleString("en-AU", {
       timeZone: input.timeZone,
       dateStyle: "medium",
       timeStyle: "short",

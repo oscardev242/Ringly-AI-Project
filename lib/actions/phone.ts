@@ -24,12 +24,13 @@ import {
 } from "@/lib/retell";
 import { formatNowInTimeZone } from "@/lib/timezone";
 import {
-  searchAvailableUsNumbers,
+  searchAvailablePhoneNumbers,
   purchasePhoneNumber,
-  getUsNumberPricing,
+  getNumberPricing,
+  DEFAULT_NUMBER_COUNTRY,
   type AvailableNumber,
-  type UsNumberPricing,
-  type UsNumberType,
+  type NumberPricing,
+  type NumberType,
 } from "@/lib/twilio";
 import { buildAgentPrompt, type PromptBusinessRow } from "@/lib/retell-prompt";
 import { CALL_ANALYSIS_FIELDS } from "@/lib/retell-analysis-fields";
@@ -52,18 +53,35 @@ export type ActionState = { error: string } | undefined;
 
 type BusinessRow = PromptBusinessRow;
 
-// Best-effort US formatting → E.164. Business `phone` is free-text entered
-// at signup, not validated as a phone number — some test businesses in this
-// database hold non-US numbers (Australian mobile format), so this checks
-// NANP shape (area code starting 2-9) rather than just digit count, and
-// returns null rather than silently producing an undialable +1 number.
-function toE164UsNumber(raw: string | null): string | null {
+// Best-effort formatting → E.164. Business `phone` is free-text entered at
+// signup, not validated as a phone number. Tries AU shapes first (Ringly's
+// primary market): mobile "04XX XXX XXX" and landline "0X XXXX XXXX" both
+// become +61<9 digits>. Falls back to NANP (US/CA) shape for legacy test
+// businesses that hold a US-format number, and passes through anything
+// that's already valid E.164. Returns null rather than silently producing
+// an undialable number.
+function toE164PhoneNumber(raw: string | null): string | null {
   if (!raw) return null;
-  const digits = raw.replace(/\D/g, "");
+  const trimmed = raw.trim();
+  if (/^\+[1-9]\d{7,14}$/.test(trimmed)) return trimmed;
+
+  const digits = trimmed.replace(/\D/g, "");
+
+  // AU number entered with its leading trunk "0" (mobile 04xx, landline 0X).
+  if (digits.length === 10 && digits.startsWith("0")) {
+    return `+61${digits.slice(1)}`;
+  }
+  // AU number entered without the leading "0" (e.g. "412 345 678").
+  if (digits.length === 9 && /^[2-478]/.test(digits)) {
+    return `+61${digits}`;
+  }
+
+  // Legacy NANP fallback for existing US-format test/demo data.
   const tenDigit =
     digits.length === 10 ? digits : digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : null;
-  if (!tenDigit || !/^[2-9]/.test(tenDigit)) return null;
-  return `+1${tenDigit}`;
+  if (tenDigit && /^[2-9]/.test(tenDigit)) return `+1${tenDigit}`;
+
+  return null;
 }
 
 export type PhoneStatus = {
@@ -140,7 +158,7 @@ export async function provisionRetellAgent(): Promise<ActionState> {
 
   if (!business) return { error: "Couldn't load this business's profile." };
 
-  const transferNumber = toE164UsNumber((business as BusinessRow).phone);
+  const transferNumber = toE164PhoneNumber((business as BusinessRow).phone);
   const bookingWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/book-appointment`;
   const callerDetailsWebhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/retell/save-caller-details`;
   const generalTools: (TransferCallTool | CustomTool)[] = [
@@ -200,9 +218,11 @@ export async function provisionRetellAgent(): Promise<ActionState> {
     }
 
     const voices = await listVoices();
-    const americanVoice =
-      voices.find((v) => v.accent?.toLowerCase().includes("american")) ?? voices[0];
-    if (!americanVoice) {
+    const defaultVoice =
+      voices.find((v) => v.accent?.toLowerCase().includes("australian")) ??
+      voices.find((v) => v.accent?.toLowerCase().includes("british")) ??
+      voices[0];
+    if (!defaultVoice) {
       return { error: "Retell has no voices available to assign. Check your Retell account." };
     }
 
@@ -214,7 +234,7 @@ export async function provisionRetellAgent(): Promise<ActionState> {
     const agent = await createAgent({
       agentName: `${business.name} receptionist`,
       llmId: llm.llm_id,
-      voiceId: americanVoice.voice_id,
+      voiceId: defaultVoice.voice_id,
       webhookUrl,
       postCallAnalysisData: CALL_ANALYSIS_FIELDS,
     });
@@ -229,14 +249,14 @@ export async function provisionRetellAgent(): Promise<ActionState> {
       business_id: membership.businessId,
       retell_agent_id: agent.agent_id,
       retell_llm_id: llm.llm_id,
-      voice_id: americanVoice.voice_id,
+      voice_id: defaultVoice.voice_id,
       name: `${business.name} receptionist`,
       status: "active",
       last_error: null,
       assigned_at: new Date().toISOString(),
       config: {
         prompt,
-        voiceName: americanVoice.voice_name,
+        voiceName: defaultVoice.voice_name,
         hasTransferTool: Boolean(transferNumber),
       },
     });
@@ -304,20 +324,32 @@ export async function disconnectRetellAgent(): Promise<ActionState> {
 }
 
 export async function searchNumbers(
-  areaCode: string,
-  numberType: UsNumberType = "local",
+  query: string,
+  numberType: NumberType = "mobile",
+  country: string = DEFAULT_NUMBER_COUNTRY,
 ): Promise<AvailableNumber[] | { error: string }> {
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {
     return { error: "Only the business owner can look for a phone number." };
   }
-  // Toll-free numbers aren't searched by area code — only validate the code
-  // when actually searching local numbers.
-  if (numberType === "local" && !/^\d{3}$/.test(areaCode)) {
+  // US/NANP numbers are searched by a 3-digit area code; AU (and most other
+  // countries) have no such concept in Twilio's API — they're searched by a
+  // digit pattern anywhere in the number instead (Contains), confirmed live
+  // against Twilio's AU endpoints.
+  const usesAreaCode = country === "US" && numberType === "local";
+  if (usesAreaCode && !/^\d{3}$/.test(query)) {
     return { error: "Enter a 3-digit US area code." };
   }
+  if (!usesAreaCode && query && !/^\d{1,8}$/.test(query)) {
+    return { error: "Enter up to 8 digits to search for in the number." };
+  }
   try {
-    return await searchAvailableUsNumbers({ areaCode, numberType });
+    return await searchAvailablePhoneNumbers({
+      country,
+      numberType,
+      areaCode: usesAreaCode ? query : undefined,
+      contains: !usesAreaCode && query ? query : undefined,
+    });
   } catch (err) {
     console.error("[searchNumbers] Twilio search failed:", err);
     return { error: "Couldn't search Twilio for numbers right now." };
@@ -327,53 +359,61 @@ export async function searchNumbers(
 // Free, read-only — real current Twilio pricing to show on a purchase
 // confirmation screen before the user commits to anything.
 export async function getNumberPurchaseQuote(
-  numberType: UsNumberType = "local",
-): Promise<UsNumberPricing | { error: string }> {
+  numberType: NumberType = "mobile",
+  country: string = DEFAULT_NUMBER_COUNTRY,
+): Promise<NumberPricing | { error: string }> {
   try {
-    return await getUsNumberPricing(numberType);
+    return await getNumberPricing(country, numberType);
   } catch (err) {
     console.error("[getNumberPurchaseQuote] Twilio pricing lookup failed:", err);
     return { error: "Couldn't reach Twilio for current pricing." };
   }
 }
 
-// Matches what searchAvailableUsNumbers actually returns and what Twilio's
-// US local-number purchase endpoint accepts — E.164, NANP area code (2-9 for
-// the first digit, same as the business-phone formatter above). Rejecting
-// anything else here (not just trusting whatever string the client sends)
-// is what "verify the number server-side" means in practice.
-const US_E164 = /^\+1[2-9]\d{9}$/;
+// Matches what searchAvailablePhoneNumbers actually returns and what
+// Twilio's purchase endpoint accepts for each market this app supports —
+// E.164, with a shape specific to that country. Rejecting anything else
+// here (not just trusting whatever string the client sends) is what
+// "verify the number server-side" means in practice. AU allows the digit
+// 2-8 after the country code (mobile starts 4, landlines start 2/3/7/8);
+// US/CA keeps the legacy NANP pattern for any already-connected US number.
+const COUNTRY_E164: Record<string, RegExp> = {
+  AU: /^\+61[2-8]\d{8}$/,
+  US: /^\+1[2-9]\d{9}$/,
+};
 
 // The real purchase — spends real money the moment it's called. Safeguards,
-// in order: (1) owner-only; (2) the number must look like a real US E.164
-// number, not whatever a caller passes; (3) refuses outright while
-// NEXT_PUBLIC_APP_URL still points at localhost — Twilio's network can't
-// reach a local dev server, so a number purchased right now would be real
-// money for a line that can't ring through (true on a paid account, not
-// just a Trial restriction); (4) the caller must pass back the exact
-// monthly price it showed the user on the confirmation screen, re-verified
-// here against a fresh live Twilio quote — this is both the "explicit
-// confirmation" gate (only the confirmation screen has this number to pass)
-// and the "verify price server-side" requirement, in one check: a stale or
-// tampered confirmation fails rather than silently charging a different
-// amount than what was shown; (5) an atomic DB-level lock row (relying on
-// migration 0007's unique index on (business_id, phone_number)) closes the
-// double-click/two-tab race that a plain check-then-act "does a row already
-// exist" query can't.
+// in order: (1) owner-only; (2) the number must look like a real E.164
+// number for the given country, not whatever a caller passes; (3) refuses
+// outright while NEXT_PUBLIC_APP_URL still points at localhost — Twilio's
+// network can't reach a local dev server, so a number purchased right now
+// would be real money for a line that can't ring through (true on a paid
+// account, not just a Trial restriction); (4) the caller must pass back the
+// exact monthly price it showed the user on the confirmation screen,
+// re-verified here against a fresh live Twilio quote — this is both the
+// "explicit confirmation" gate (only the confirmation screen has this
+// number to pass) and the "verify price server-side" requirement, in one
+// check: a stale or tampered confirmation fails rather than silently
+// charging a different amount than what was shown; (5) an atomic DB-level
+// lock row (relying on migration 0007's unique index on (business_id,
+// phone_number)) closes the double-click/two-tab race that a plain
+// check-then-act "does a row already exist" query can't.
 export type ClaimNumberState = { error: string; planLimit?: { currentPlanId: PlanId; minPlanId: PlanId } } | undefined;
 
 export async function claimNumber(
   phoneNumber: string,
   confirmedMonthlyRental: number,
-  numberType: UsNumberType = "local",
+  numberType: NumberType = "mobile",
+  country: string = DEFAULT_NUMBER_COUNTRY,
 ): Promise<ClaimNumberState> {
   const membership = await getCurrentMembership();
   if (!membership || membership.role !== "owner") {
     return { error: "Only the business owner can purchase a phone number." };
   }
 
-  if (!US_E164.test(phoneNumber)) {
-    return { error: "That doesn't look like a valid US phone number." };
+  const pattern = COUNTRY_E164[country];
+  if (!pattern || !pattern.test(phoneNumber)) {
+    return { error: "That doesn't look like a valid phone number for this country." };
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
@@ -386,7 +426,7 @@ export async function claimNumber(
 
   let livePricing;
   try {
-    livePricing = await getUsNumberPricing(numberType);
+    livePricing = await getNumberPricing(country, numberType);
   } catch (err) {
     console.error("[claimNumber] pricing re-check failed:", err);
     return { error: "Couldn't confirm current pricing with Twilio. No charge has been made — try again." };
@@ -603,19 +643,38 @@ export async function startWebCallTest(): Promise<
   }
 }
 
-// Real Retell voices (confirmed live: 356 in this account), not the fake
-// browser-speechSynthesis list the AI Receptionist page used to show.
-// Defaults to American-accent voices to match the "natural, professional
-// American English" requirement already used in provisionRetellAgent — the
-// full list is huge (hundreds of accents/providers) and nothing in the
-// current UI needs the rest yet.
+// Retell tags these voice_ids "Australian" in its own catalog metadata, but
+// listening to the actual previews showed they're not — keep excluded from
+// the standard picker regardless of what Retell's accent field says.
+// 11labs-Anna/openai-Anna are also excluded so cartesia-Anna is the only
+// "Anna" offered (avoids showing three different voices under one name).
+const MISLABELED_OR_DUPLICATE_VOICE_IDS = new Set(["11labs-Anna", "11labs-charlie", "openai-Anna"]);
+
+// Moved out of Pro Voice Studio and into the standard list on request —
+// included here regardless of accent tag, same as every other voice in this
+// list, since Retell's own accent tag only covers Australian voices.
+const EXTRA_STANDARD_VOICE_IDS = new Set(["11labs-Paul", "11labs-Nico", "11labs-Anthony"]);
+
+// Real Retell voices, not the fake browser-speechSynthesis list the AI
+// Receptionist page used to show. Defaults to Australian-accent voices to
+// match Ringly's AU market — the full list is huge (hundreds of
+// accents/providers) and nothing in the current UI needs the rest yet.
 export async function getAvailableVoices(): Promise<RetellVoice[] | { error: string }> {
   const membership = await getCurrentMembership();
   if (!membership) return { error: "Not signed in." };
 
   try {
+    const { PREMIUM_VOICES } = await import("@/lib/premium-voices");
+    const premiumIds = new Set(PREMIUM_VOICES.map((p) => p.voiceId));
     const voices = await listVoices();
-    return voices.filter((v) => v.accent === "American");
+    // Exclude anything already offered in Pro Voice Studio — a voice should
+    // appear in exactly one picker, not both.
+    return voices.filter(
+      (v) =>
+        (v.accent === "Australian" || EXTRA_STANDARD_VOICE_IDS.has(v.voice_id)) &&
+        !premiumIds.has(v.voice_id) &&
+        !MISLABELED_OR_DUPLICATE_VOICE_IDS.has(v.voice_id),
+    );
   } catch (err) {
     console.error("[getAvailableVoices] listVoices failed:", err);
     return { error: "Couldn't load voices from Retell." };

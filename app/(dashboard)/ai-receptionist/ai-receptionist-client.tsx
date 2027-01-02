@@ -154,7 +154,7 @@ export function AiReceptionistClient({
                     <b>{v.voice_name}</b>
                     <br />
                     <span className="sub">
-                      {v.gender}, {v.provider}
+                      {v.gender}
                       {v.age ? `, ${v.age}` : ""}
                     </span>
                   </div>

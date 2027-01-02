@@ -124,7 +124,7 @@ export async function POST(request: Request) {
   // point (calendar lookup, Apiroc event, Supabase appointment/customer
   // rows) is allowed to actually happen for it.
   if (isDemo) {
-    const confirmation = startsAtDate.toLocaleString("en-US", {
+    const confirmation = startsAtDate.toLocaleString("en-AU", {
       timeZone,
       dateStyle: "full",
       timeStyle: "short",
@@ -198,7 +198,7 @@ export async function POST(request: Request) {
     return toolResult({ booked: false, reason: "Something went wrong saving the booking. Take a message instead." });
   }
 
-  const confirmation = startsAtDate.toLocaleString("en-US", {
+  const confirmation = startsAtDate.toLocaleString("en-AU", {
     timeZone,
     dateStyle: "full",
     timeStyle: "short",

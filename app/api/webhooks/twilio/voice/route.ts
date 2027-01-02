@@ -170,7 +170,7 @@ export async function POST(request: Request) {
             returning_customer: "true",
             customer_name: customer?.name ?? "",
             last_visit_summary: lastAppointment
-              ? `Previous job: ${lastAppointment.service ?? "an appointment"} on ${new Date(lastAppointment.starts_at).toLocaleDateString("en-US", { timeZone })}.`
+              ? `Previous job: ${lastAppointment.service ?? "an appointment"} on ${new Date(lastAppointment.starts_at).toLocaleDateString("en-AU", { timeZone })}.`
               : "A returning caller, but no prior appointment on record.",
           };
         }

@@ -123,8 +123,8 @@ function formatQuoteMessage(q: {
   const priceLine =
     q.priceLow !== null && q.priceHigh !== null
       ? q.priceLow === q.priceHigh
-        ? `$${q.priceLow}`
-        : `$${q.priceLow} to $${q.priceHigh}`
+        ? `A$${q.priceLow}`
+        : `A$${q.priceLow} to A$${q.priceHigh}`
       : "to be confirmed";
   return [
     `Quote from ${q.businessName}`,

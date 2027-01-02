@@ -10,11 +10,11 @@ function formatPhoneNumber(e164: string | null): string {
 }
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
 }
 
 function formatRelative(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-AU", {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -25,7 +25,7 @@ function formatRelative(iso: string): string {
 function greetingForTimezone(timezone: string): string {
   const hour =
     Number(
-      new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: timezone }).format(
+      new Intl.DateTimeFormat("en-AU", { hour: "numeric", hour12: false, timeZone: timezone }).format(
         new Date(),
       ),
     ) % 24;

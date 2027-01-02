@@ -28,7 +28,7 @@ function initialsOf(name: string): string {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-AU", { month: "short", day: "numeric", year: "numeric" });
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -170,7 +170,7 @@ export function ProfileClient({ overview }: { overview: ProfileOverview }) {
             <div className="profile-hero">
               <div className="profile-total" aria-live="polite">
                 <h3>Total booked jobs</h3>
-                <strong>{stats.totalJobs.toLocaleString("en-US")}</strong>
+                <strong>{stats.totalJobs.toLocaleString("en-AU")}</strong>
                 <p style={{ margin: 0 }}>{stats.changeText}</p>
               </div>
               <div className={`profile-chart${dense ? " profile-dense" : ""}`}>
@@ -317,7 +317,7 @@ function RankList({ rows }: { rows: { name: string; count: number }[] }) {
           <div key={r.name}>
             <span>{r.name}</span>
             <i style={{ width: `${(100 * r.count) / max}%` }} />
-            <b>{r.count.toLocaleString("en-US")}</b>
+            <b>{r.count.toLocaleString("en-AU")}</b>
           </div>
         ))
       )}

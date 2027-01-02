@@ -64,7 +64,7 @@ export const DEFAULT_BUILDER_CONFIG: Omit<AgentBuilderConfig, "kind" | "agentNam
   ambientSound: null,
   pronunciationNotes: "",
   pronunciationDictionary: [],
-  language: "en-US",
+  language: "en-AU",
   welcomeMessage: "Thanks for calling, how can I help you today?",
   systemPrompt:
     "Find out why the caller is calling and take down the key details (name, callback number, what they need). Keep responses concise and conversational — this is a phone call, not a chat.",

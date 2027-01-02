@@ -8,7 +8,7 @@
 // Positive for timezones ahead of UTC (e.g. Australia), negative for
 // timezones behind it (e.g. US).
 function offsetMinutesAt(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat("en-AU", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",
@@ -48,13 +48,13 @@ export function formatInstantInTimeZone(
   timeZone: string,
 ): { date: string; time: string } {
   return {
-    date: instant.toLocaleDateString("en-US", { timeZone, weekday: "long", month: "long", day: "numeric" }),
-    time: instant.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
+    date: instant.toLocaleDateString("en-AU", { timeZone, weekday: "long", month: "long", day: "numeric" }),
+    time: instant.toLocaleTimeString("en-AU", { timeZone, hour: "numeric", minute: "2-digit" }),
   };
 }
 
 export function formatNowInTimeZone(timeZone: string): string {
-  return new Date().toLocaleString("en-US", {
+  return new Date().toLocaleString("en-AU", {
     timeZone,
     weekday: "long",
     year: "numeric",

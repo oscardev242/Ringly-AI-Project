@@ -62,8 +62,8 @@ function priceLine(s: ServiceDraft): string {
   const to = s.to.trim();
   if (!from && !to) return "Priced on request";
   if (from === "0" && !to) return "Free";
-  if (from && to && from !== to) return `$${from} to $${to}`;
-  return `$${from || to}`;
+  if (from && to && from !== to) return `A$${from} to A$${to}`;
+  return `A$${from || to}`;
 }
 
 function emptyService(): ServiceDraft {
@@ -213,8 +213,8 @@ export function KnowledgeClient({
     if (!nums.length) return anyFree ? "free" : "priced on request";
     const min = Math.min(...nums);
     const max = Math.max(...nums);
-    const low = anyFree ? "free" : `$${min}`;
-    return min === max ? `$${min}` : `${low} to $${max}`;
+    const low = anyFree ? "free" : `A$${min}`;
+    return min === max ? `A$${min}` : `${low} to A$${max}`;
   }, [realServices]);
 
   function ask(q: string) {
@@ -376,8 +376,8 @@ export function KnowledgeClient({
             <div className="svcrows">
               <div className="svchead">
                 <span>Service</span>
-                <span>From ($)</span>
-                <span>To ($)</span>
+                <span>From (A$)</span>
+                <span>To (A$)</span>
                 <span />
               </div>
               {services.map((s, i) => (

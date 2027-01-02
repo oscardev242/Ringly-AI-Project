@@ -322,9 +322,9 @@ export type CreateAgentInput = {
 
 export type RetellAgent = { agent_id: string };
 
-// US-only, professional-sounding voices by default — matches the "natural,
-// professional American English voices" requirement. voice_id is still a
-// parameter (not hardcoded) so a business can pick a different one later.
+// Australian-market default voice/language — matches Ringly's AU market.
+// voice_id and language are still parameters (not hardcoded) so a business
+// can pick a different one later.
 export async function createAgent(input: CreateAgentInput): Promise<RetellAgent> {
   return retellFetch<RetellAgent>("/create-agent", {
     method: "POST",
@@ -338,7 +338,7 @@ export async function createAgent(input: CreateAgentInput): Promise<RetellAgent>
       interruption_sensitivity: input.interruptionSensitivity ?? 1,
       enable_backchannel: input.enableBackchannel ?? true,
       ...(input.ambientSound ? { ambient_sound: input.ambientSound } : {}),
-      language: input.language ?? "en-US",
+      language: input.language ?? "en-AU",
       webhook_url: input.webhookUrl,
       post_call_analysis_data: input.postCallAnalysisData ?? [],
       ...(input.pronunciationDictionary?.length

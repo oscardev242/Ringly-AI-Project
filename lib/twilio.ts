@@ -60,24 +60,46 @@ export type AvailableNumber = {
   capabilities: { voice: boolean; sms: boolean; mms: boolean };
 };
 
-export type UsNumberType = "local" | "tollfree";
+// Twilio's number inventory is split into these pools per country. AU (and
+// several other countries) have a separate "mobile" pool that the NANP-only
+// US market has no equivalent of — a US "local" number covers what AU splits
+// into "local" and "mobile".
+export type NumberType = "local" | "mobile" | "tollfree";
+
+// Default market this app provisions numbers for — used as the fallback
+// country everywhere a call site doesn't pass one explicitly. Kept as one
+// constant (not hardcoded at each call site) so a future market can be added
+// by passing a different country, not by hunting down every "AU" literal.
+export const DEFAULT_NUMBER_COUNTRY = "AU";
+
+function twilioNumberSearchPath(numberType: NumberType): string {
+  if (numberType === "tollfree") return "TollFree";
+  if (numberType === "mobile") return "Mobile";
+  return "Local";
+}
 
 // Read-only — no cost, no account mutation. Safe to call freely to populate
-// a "choose a number" UI before any purchase decision is made. numberType
-// picks which Twilio search endpoint to hit — toll-free numbers come from a
-// separate pool and are what the toll-free SMS verification flow requires.
-export async function searchAvailableUsNumbers(opts: {
+// a "choose a number" UI before any purchase decision is made. `country` is
+// the ISO country code Twilio's inventory is searched in (e.g. "AU", "US").
+// `areaCode` only has meaning for NANP countries (US/CA) — Twilio's AU
+// inventory isn't organized by area code, so AU searches should use
+// `contains` instead (confirmed live against Twilio's AU endpoints: AreaCode
+// is simply ignored there, Contains/InRegion are the real filters).
+export async function searchAvailablePhoneNumbers(opts: {
+  country: string;
   areaCode?: string;
+  contains?: string;
   region?: string;
-  numberType?: UsNumberType;
+  numberType?: NumberType;
 }): Promise<AvailableNumber[]> {
   const params = new URLSearchParams({ VoiceEnabled: "true", SmsEnabled: "true" });
-  const isTollFree = opts.numberType === "tollfree";
+  const numberType = opts.numberType ?? "local";
   // Toll-free numbers aren't organized by area code — Twilio's TollFree
   // search endpoint doesn't accept that param, only Local does.
-  if (opts.areaCode && !isTollFree) params.set("AreaCode", opts.areaCode);
+  if (opts.areaCode && numberType === "local") params.set("AreaCode", opts.areaCode);
+  if (opts.contains) params.set("Contains", opts.contains);
   if (opts.region) params.set("InRegion", opts.region);
-  const path = isTollFree ? "TollFree" : "Local";
+  const path = twilioNumberSearchPath(numberType);
   const res = await twilioFetch<{
     available_phone_numbers: Array<{
       phone_number: string;
@@ -87,7 +109,7 @@ export async function searchAvailableUsNumbers(opts: {
       iso_country: string;
       capabilities: { voice: boolean; SMS: boolean; MMS: boolean };
     }>;
-  }>(`/AvailablePhoneNumbers/US/${path}.json?${params.toString()}`);
+  }>(`/AvailablePhoneNumbers/${opts.country}/${path}.json?${params.toString()}`);
 
   return res.available_phone_numbers.map((n) => ({
     phoneNumber: n.phone_number,
@@ -103,42 +125,43 @@ export async function searchAvailableUsNumbers(opts: {
   }));
 }
 
-export type UsNumberPricing = {
+export type NumberPricing = {
   monthlyRental: number;
   perMinuteInbound: number;
   currency: string;
 };
 
-// Twilio's own live pricing (free, read-only) for a US number — real numbers
-// so a purchase-confirmation screen can show the actual monthly rental and
-// per-minute inbound rate instead of a guessed figure. numberType picks
-// which row to read out of the same two pricing responses (both local and
-// toll-free prices are always present in them).
-export async function getUsNumberPricing(numberType: UsNumberType = "local"): Promise<UsNumberPricing> {
-  const twilioPriceKey = numberType === "tollfree" ? "toll free" : "local";
+// Twilio's own live pricing (free, read-only) for a number in the given
+// country — real numbers so a purchase-confirmation screen can show the
+// actual monthly rental and per-minute inbound rate instead of a guessed
+// figure. Twilio quotes every country's number pricing in USD regardless of
+// the number's own country (confirmed live for AU) — `currency` below
+// reflects whatever Twilio's response actually says, not an assumption.
+export async function getNumberPricing(
+  country: string,
+  numberType: NumberType = "local",
+): Promise<NumberPricing> {
+  const twilioPriceKey = numberType === "tollfree" ? "toll free" : numberType;
   const [numbers, voice] = await Promise.all([
-    fetch("https://pricing.twilio.com/v1/PhoneNumbers/Countries/US", {
+    fetch(`https://pricing.twilio.com/v1/PhoneNumbers/Countries/${country}`, {
       headers: { Authorization: basicAuthHeader() },
       cache: "no-store",
     }).then((r) => r.json()),
-    fetch("https://pricing.twilio.com/v1/Voice/Countries/US", {
+    fetch(`https://pricing.twilio.com/v1/Voice/Countries/${country}`, {
       headers: { Authorization: basicAuthHeader() },
       cache: "no-store",
     }).then((r) => r.json()),
   ]);
   const priced = numbers.phone_number_prices?.find((p: { number_type: string }) => p.number_type === twilioPriceKey);
   const inbound = voice.inbound_call_prices?.find((p: { number_type: string }) => p.number_type === twilioPriceKey);
+  if (!priced || !inbound) {
+    throw new Error(`Twilio has no published ${numberType} pricing for ${country}`);
+  }
   return {
-    monthlyRental: Number(priced?.current_price ?? (numberType === "tollfree" ? 2.15 : 1.15)),
-    perMinuteInbound: Number(inbound?.current_price ?? 0.0085),
+    monthlyRental: Number(priced.current_price),
+    perMinuteInbound: Number(inbound.current_price),
     currency: numbers.price_unit ?? "USD",
   };
-}
-
-// Kept so existing call sites (claimNumber's price re-verification) keep
-// compiling unchanged — equivalent to getUsNumberPricing("local").
-export async function getUsLocalNumberPricing(): Promise<UsNumberPricing> {
-  return getUsNumberPricing("local");
 }
 
 export type PurchasedNumber = {

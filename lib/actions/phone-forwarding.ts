@@ -50,7 +50,10 @@ export async function getForwardingSetup(): Promise<ForwardingSetup | { error: s
   };
 }
 
-const US_E164 = /^\+1[2-9]\d{9}$/;
+// The business's existing real-world number being forwarded — this is not
+// restricted to one country's format the way a Twilio purchase is, so this
+// just checks it's a plausible E.164 number in general.
+const E164 = /^\+[1-9]\d{7,14}$/;
 
 // Records which existing number the business intends to forward, and marks
 // the moment from which a detected inbound call counts as proof it's
@@ -64,8 +67,8 @@ export async function startForwardingSetup(
   if (!membership || membership.role !== "owner") {
     return { error: "Only the business owner can set up call forwarding." };
   }
-  if (!US_E164.test(sourceNumber)) {
-    return { error: "Enter the existing number in US format, e.g. +14155551234." };
+  if (!E164.test(sourceNumber)) {
+    return { error: "Enter the existing number in international format, e.g. +61412345678." };
   }
 
   const supabase = await createClient();

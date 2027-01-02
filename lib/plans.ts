@@ -10,6 +10,12 @@
 export type PlanId = "free" | "growth" | "pro" | "enterprise" | "custom";
 export type PaidPlanId = "growth" | "pro" | "enterprise";
 
+// The currency every monthlyPrice below is denominated in — one constant so
+// display code can label prices unambiguously instead of a bare "$", which
+// reads as USD or AUD depending who's looking. Stripe checkout itself is
+// switched to AUD separately in lib/stripe.ts.
+export const PLAN_CURRENCY = "AUD";
+
 export type Plan = {
   id: PlanId;
   name: string;

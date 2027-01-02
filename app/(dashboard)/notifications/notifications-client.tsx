@@ -7,7 +7,7 @@ import type { BookingSummary } from "@/lib/actions/booking-summaries";
 import { ALERT_TYPES } from "@/lib/notification-types";
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-AU", {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -20,7 +20,7 @@ function formatDate(iso: string): string {
 // booking at the time it actually falls at the business, not at wherever
 // they happen to be looking at the dashboard from.
 function formatInTimeZone(iso: string, timeZone: string): string {
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-AU", {
     timeZone,
     dateStyle: "medium",
     timeStyle: "short",

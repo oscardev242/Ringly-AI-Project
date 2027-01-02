@@ -15,16 +15,18 @@ export type PremiumVoice = {
 };
 
 export const PREMIUM_VOICES: PremiumVoice[] = [
+  // Australian voices first — Ringly's primary market.
+  { name: "Noah", voiceId: "11labs-Noah", gender: "male", accent: "Australian", descriptor: "relaxed local" },
+  { name: "Jenny", voiceId: "11labs-Jenny", gender: "female", accent: "Australian", descriptor: "friendly local" },
   { name: "Brian", voiceId: "11labs-Brian", gender: "male", accent: "American", descriptor: "warm and steady" },
-  { name: "Nico", voiceId: "11labs-Nico", gender: "male", accent: "American", descriptor: "friendly and upbeat" },
   { name: "Wes", voiceId: "cartesia-Luke", gender: "male", accent: "American", descriptor: "deep and confident" },
   { name: "John", voiceId: "11labs-John", gender: "male", accent: "American", descriptor: "calm and reassuring" },
   { name: "Ethan", voiceId: "11labs-Ethan", gender: "male", accent: "American", descriptor: "quick and direct" },
-  { name: "Paul", voiceId: "11labs-Paul", gender: "male", accent: "American", descriptor: "polished, mature" },
   { name: "Marissa", voiceId: "11labs-Marissa", gender: "female", accent: "American", descriptor: "bright and helpful" },
   { name: "Kate", voiceId: "11labs-Kate", gender: "female", accent: "American", descriptor: "calm and clear" },
-  { name: "Noah", voiceId: "11labs-Noah", gender: "male", accent: "Australian", descriptor: "relaxed local" },
-  { name: "Jenny", voiceId: "11labs-Jenny", gender: "female", accent: "Australian", descriptor: "friendly local" },
-  { name: "Anthony", voiceId: "11labs-Anthony", gender: "male", accent: "British", descriptor: "measured, formal" },
   { name: "Imogen", voiceId: "11labs-Willa", gender: "female", accent: "American", descriptor: "crisp and polite" },
 ];
+
+// Moved out of Pro Voice Studio and into the standard voices list (see
+// getAvailableVoices in lib/actions/phone.ts) on request — Paul, Nico and
+// Anthony are no longer part of the premium catalogue.

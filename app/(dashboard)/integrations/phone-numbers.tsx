@@ -1,149 +1,26 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   assignAgentToNumber,
   disconnectPhoneConnection,
   listBusinessPhoneConnections,
   type BusinessPhoneConnection,
 } from "@/lib/actions/phone-connections";
-import {
-  getVerificationStatus,
-  submitVerification,
-  type SubmitVerificationInput,
-  type TollFreeVerificationView,
-} from "@/lib/actions/toll-free-verification";
 import type { BusinessAgentRow } from "@/lib/actions/agents";
 import { NumberSearchPanel } from "./phone-connect";
+import { formatPhoneNumber as formatE164 } from "@/lib/phone-format";
 
-const STATUS_LABEL: Record<TollFreeVerificationView["status"], string> = {
-  not_submitted: "Not submitted",
-  pending: "Pending Twilio review",
-  approved: "Approved for SMS",
-  rejected: "Rejected",
-  action_required: "Action required",
-};
-
-function TollFreeVerificationPanel({ phoneConnectionId }: { phoneConnectionId: string }) {
-  const [view, setView] = useState<TollFreeVerificationView | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-  const [form, setForm] = useState<SubmitVerificationInput | null>(null);
-
-  useEffect(() => {
-    getVerificationStatus(phoneConnectionId).then((res) => {
-      if (!("error" in res)) {
-        setView(res);
-        // Only seed the form the first time this view arrives — once the
-        // owner starts editing, a later refresh (e.g. after Twilio's status
-        // changes) must never silently overwrite what they've typed.
-        setForm((current) => current ?? res.prefill);
-      }
-    });
-  }, [phoneConnectionId]);
-
-  function handleSubmit() {
-    if (!form) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await submitVerification(phoneConnectionId, form);
-      if (res?.error) {
-        setError(res.error);
-        return;
-      }
-      setFormOpen(false);
-      const refreshed = await getVerificationStatus(phoneConnectionId);
-      if (!("error" in refreshed)) setView(refreshed);
-    });
-  }
-
-  if (!view) return null;
-
-  const canSubmit = view.status === "not_submitted" || view.status === "rejected" || view.status === "action_required";
-
-  return (
-    <div className="sub" style={{ gridColumn: "1 / -1", marginTop: 6 }}>
-      <span className="chip">{STATUS_LABEL[view.status]}</span>
-      {view.rejectionReason && <span> — {view.rejectionReason}</span>}
-      {canSubmit && (
-        <button
-          className="btn soft"
-          type="button"
-          style={{ marginLeft: 8 }}
-          onClick={() => setFormOpen((o) => !o)}
-        >
-          {formOpen ? "Close" : view.status === "not_submitted" ? "Start SMS verification" : "Resubmit"}
-        </button>
-      )}
-      {formOpen && form && (
-        <div className="card soft" style={{ padding: 12, marginTop: 8 }}>
-          <p className="sub" style={{ marginBottom: 8 }}>
-            Already filled in from your business profile where we have it — just check it over, fill any gaps, and
-            submit.
-          </p>
-          <div className="card soft" style={{ padding: 10, marginBottom: 10, fontSize: 13 }}>
-            <p className="sub" style={{ marginBottom: 6 }}>
-              Genuine evidence of your opt-in process — copy these into Twilio&apos;s own evidence fields if asked:
-            </p>
-            <div>
-              <strong>Public opt-in/consent form:</strong> {view.evidence.consentFormUrl}
-            </div>
-            <div>
-              <strong>Privacy Policy:</strong> {view.evidence.privacyPolicyUrl}
-            </div>
-            <div>
-              <strong>Terms &amp; Conditions:</strong> {view.evidence.termsUrl}
-            </div>
-            {view.evidence.consentWordingSnapshot && (
-              <div style={{ marginTop: 6 }}>
-                <strong>Consent wording shown to customers:</strong>
-                <div className="sub">{view.evidence.consentWordingSnapshot}</div>
-              </div>
-            )}
-          </div>
-          <div className="rows" style={{ gap: 6 }}>
-            <input placeholder="Legal business name" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
-            <input placeholder="Street address" value={form.businessStreetAddress} onChange={(e) => setForm({ ...form, businessStreetAddress: e.target.value })} />
-            <div className="row" style={{ gap: 6 }}>
-              <input placeholder="City" value={form.businessCity} onChange={(e) => setForm({ ...form, businessCity: e.target.value })} />
-              <input placeholder="State" value={form.businessStateRegion} onChange={(e) => setForm({ ...form, businessStateRegion: e.target.value })} />
-              <input placeholder="ZIP" value={form.businessPostalCode} onChange={(e) => setForm({ ...form, businessPostalCode: e.target.value })} />
-            </div>
-            <input placeholder="Website (https://...)" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
-            <textarea
-              placeholder="What will you text customers about? e.g. appointment reminders and follow-ups"
-              value={form.useCaseSummary}
-              onChange={(e) => setForm({ ...form, useCaseSummary: e.target.value })}
-            />
-            <div className="row" style={{ gap: 6 }}>
-              <input placeholder="Contact first name" value={form.contactFirstName} onChange={(e) => setForm({ ...form, contactFirstName: e.target.value })} />
-              <input placeholder="Contact last name" value={form.contactLastName} onChange={(e) => setForm({ ...form, contactLastName: e.target.value })} />
-            </div>
-            <div className="row" style={{ gap: 6 }}>
-              <input placeholder="Contact email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} />
-              <input placeholder="Contact phone" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
-            </div>
-          </div>
-          <button className="btn" type="button" style={{ marginTop: 8 }} onClick={handleSubmit} disabled={isPending}>
-            {isPending ? "Submitting…" : "Submit to Twilio"}
-          </button>
-          {error && (
-            <p className="err" role="alert" style={{ marginTop: 6 }}>
-              {error}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+// The US toll-free SMS verification flow (and its A2P 10DLC note for local
+// numbers) has no Australian equivalent — AU numbers can send SMS as soon
+// as they're connected, with no separate compliance submission. That whole
+// panel is hidden for AU rather than translated; the underlying
+// toll_free_verifications table/action is left in place in case US
+// expansion ever revisits it.
 
 function formatPhoneNumber(e164: string | null): string {
   if (!e164) return "No number";
-  const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
-  if (!match) return e164;
-  return `(${match[1]}) ${match[2]}-${match[3]}`;
+  return formatE164(e164);
 }
 
 function NumberRow({
@@ -219,14 +96,9 @@ function NumberRow({
           {error}
         </p>
       )}
-      {conn.numberType === "tollfree" ? (
-        <TollFreeVerificationPanel phoneConnectionId={conn.id} />
-      ) : (
-        <p className="sub" style={{ gridColumn: "1 / -1", marginTop: 6 }}>
-          SMS on local numbers needs full A2P 10DLC registration in the Twilio Console — not submitted through
-          Ringly.
-        </p>
-      )}
+      <p className="sub" style={{ gridColumn: "1 / -1", marginTop: 6 }}>
+        Calls and SMS both work immediately on this number — no extra verification needed.
+      </p>
     </div>
   );
 }

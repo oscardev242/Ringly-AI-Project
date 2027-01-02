@@ -6,12 +6,11 @@ import {
   checkForwardingVerified,
   type ForwardingSetup,
 } from "@/lib/actions/phone-forwarding";
+import { formatPhoneNumber as formatE164 } from "@/lib/phone-format";
 
 function formatPhoneNumber(e164: string | null): string {
   if (!e164) return "No number";
-  const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
-  if (!match) return e164;
-  return `(${match[1]}) ${match[2]}-${match[3]}`;
+  return formatE164(e164);
 }
 
 export function ExistingNumberForwardingPanel({ setup }: { setup: ForwardingSetup }) {
@@ -94,7 +93,7 @@ export function ExistingNumberForwardingPanel({ setup }: { setup: ForwardingSetu
           <br />
           <input
             type="text"
-            placeholder="+14155551234"
+            placeholder="+61412345678"
             value={sourceNumber}
             onChange={(e) => setSourceNumber(e.target.value)}
             style={{ width: "100%" }}

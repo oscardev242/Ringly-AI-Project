@@ -15,7 +15,7 @@ import { PLANS, isPlanId, isPaidPlanId, type PaidPlanId } from "@/lib/plans";
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", {
+  return new Date(iso).toLocaleDateString("en-AU", {
     month: "long",
     day: "numeric",
     year: "numeric",
@@ -23,7 +23,7 @@ function formatDate(iso: string | null): string {
 }
 
 function formatMoney(amount: number): string {
-  return `$${amount.toLocaleString()}`;
+  return `A$${amount.toLocaleString()}`;
 }
 
 const STATUS_DISPLAY: Record<string, { label: string; tone: "ok" | "bad" | "off" }> = {

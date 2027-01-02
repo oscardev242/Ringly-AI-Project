@@ -27,22 +27,40 @@ export function webhookSecret(): string {
   return value;
 }
 
+// AUD is the currency for every new checkout — Ringly's live Stripe prices
+// predate the AU localisation and are USD, which the legacy env vars below
+// still point at for any subscriber already on one. These AUD env vars are
+// not yet set in this environment — the AUD Price objects need to be
+// created in the Stripe dashboard first (see the AU localisation report);
+// getPriceId throws until then, same as it always has for a missing Price.
 const PRICE_ENV: Record<PaidPlanId, string> = {
+  growth: "STRIPE_PRICE_GROWTH_AUD",
+  pro: "STRIPE_PRICE_PRO_AUD",
+  enterprise: "STRIPE_PRICE_ENTERPRISE_AUD",
+};
+
+// The original USD Price ids — kept so planIdForPrice still recognizes a
+// subscription any pre-AUD customer is already on. Never deleted, never
+// written to by new checkouts.
+const LEGACY_USD_PRICE_ENV: Record<PaidPlanId, string> = {
   growth: "STRIPE_PRICE_GROWTH",
   pro: "STRIPE_PRICE_PRO",
   enterprise: "STRIPE_PRICE_ENTERPRISE",
 };
 
 // Looks up the Stripe Price id for a plan from env — never trust a
-// client-submitted price or amount. Throws loudly if the Price hasn't been
-// created yet, rather than silently falling back to anything. Enterprise
-// has no Price — it's arranged by sales, never passed here.
+// client-submitted price or amount. Prefers the AUD Price; while the AUD
+// env vars are still unset (they are, as of this change — the AUD Price
+// objects don't exist in Stripe yet), falls back to the legacy USD Price so
+// checkout keeps working rather than breaking the moment this shipped.
+// Throws only if neither exists. Enterprise has no Price — it's arranged by
+// sales, never passed here.
 export function getPriceId(planId: PaidPlanId): string {
   const envVar = PRICE_ENV[planId];
-  const value = process.env[envVar];
+  const value = process.env[envVar] || process.env[LEGACY_USD_PRICE_ENV[planId]];
   if (!value) {
     throw new Error(
-      `Missing ${envVar} — create a Stripe Price for the ${planId} plan and set ${envVar} in .env.local.`,
+      `Missing ${envVar} (or the legacy ${LEGACY_USD_PRICE_ENV[planId]}) — create a Stripe Price for the ${planId} plan and set it in .env.local.`,
     );
   }
   return value;
@@ -51,10 +69,13 @@ export function getPriceId(planId: PaidPlanId): string {
 // Inverse of getPriceId — used to keep businesses.plan_id in sync with
 // whatever price a subscription actually has, no matter which path changed
 // it (our own upgrade/downgrade action, the Stripe Customer Portal, or a
-// change made directly in the Stripe Dashboard).
+// change made directly in the Stripe Dashboard). Checks both the new AUD
+// Price ids and the legacy USD ones, so an existing USD subscriber's
+// webhook events still resolve to the right plan.
 export function planIdForPrice(priceId: string): PaidPlanId | null {
   for (const planId of Object.keys(PRICE_ENV) as PaidPlanId[]) {
     if (process.env[PRICE_ENV[planId]] === priceId) return planId;
+    if (process.env[LEGACY_USD_PRICE_ENV[planId]] === priceId) return planId;
   }
   return null;
 }

@@ -36,7 +36,7 @@ function formatPhoneNumber(e164: string | null): string {
 
 function formatTime(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-AU", {
     month: "short",
     day: "numeric",
     hour: "numeric",

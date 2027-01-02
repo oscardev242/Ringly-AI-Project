@@ -29,7 +29,7 @@ function formatHour(hour: number) {
 }
 
 function formatDayTitle(d: Date) {
-  return d.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
+  return d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
 }
 
 function parseDateInputValue(value: string): Date | null {

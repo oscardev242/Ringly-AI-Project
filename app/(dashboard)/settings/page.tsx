@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const { data: business } = await supabase
     .from("businesses")
-    .select("name, phone, website, opens_at, closes_at")
+    .select("name, phone, website, opens_at, closes_at, timezone")
     .eq("id", membership?.businessId ?? "")
     .maybeSingle();
 
@@ -53,6 +53,7 @@ export default async function SettingsPage() {
                 website={business?.website ?? ""}
                 opensAt={business?.opens_at ?? "08:00"}
                 closesAt={business?.closes_at ?? "17:00"}
+                timezone={business?.timezone ?? "Australia/Melbourne"}
               />
             ) : (
               <p className="sub">Only the business owner can change these settings.</p>

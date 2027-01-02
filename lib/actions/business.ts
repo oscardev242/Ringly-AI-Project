@@ -20,6 +20,7 @@ export async function updateBusinessProfile(
   const website = String(formData.get("website") || "").trim();
   const opensAt = String(formData.get("opens_at") || "").trim();
   const closesAt = String(formData.get("closes_at") || "").trim();
+  const timezone = String(formData.get("timezone") || "").trim();
 
   if (!name) return { error: "Enter a business name." };
 
@@ -34,6 +35,7 @@ export async function updateBusinessProfile(
       website: website || null,
       opens_at: opensAt || undefined,
       closes_at: closesAt || undefined,
+      timezone: timezone || undefined,
     })
     .eq("id", membership.businessId);
 

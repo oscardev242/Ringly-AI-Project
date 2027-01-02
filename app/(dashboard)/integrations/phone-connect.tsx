@@ -9,25 +9,20 @@ import {
   getNumberPurchaseQuote,
   type PhoneStatus,
 } from "@/lib/actions/phone";
-import type { AvailableNumber, UsNumberPricing, UsNumberType } from "@/lib/twilio";
+import type { AvailableNumber, NumberPricing, NumberType } from "@/lib/twilio";
+import { formatPhoneNumber } from "@/lib/phone-format";
 import { WebCallTest } from "./web-call-test";
 import { UpgradePopup } from "@/components/upgrade-popup";
 import type { PlanId } from "@/lib/plans";
 
-export function formatPhoneNumber(e164: string): string {
-  const match = e164.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
-  if (!match) return e164;
-  return `(${match[1]}) ${match[2]}-${match[3]}`;
-}
+export { formatPhoneNumber };
 
-// Local numbers only — texting from one still needs full A2P 10DLC
-// registration done directly in the Twilio Console (outside Ringly; there's
-// no self-serve flow for that here, unlike toll-free's SMS verification
-// panel in phone-numbers.tsx, which only renders for a tollfree connection
-// and so is simply absent for a local one). Kept as a plain constant (not
-// user-facing wording anywhere) rather than exposing the "local"/"toll-free"
-// distinction in the UI.
-const NUMBER_TYPE: UsNumberType = "local";
+// AU mobile numbers by default — confirmed live against Twilio that these
+// are purchasable immediately, unlike AU local numbers which need an
+// approved Regulatory Bundle first (see the integrations page for status).
+// Kept as a plain constant (not user-facing wording anywhere) rather than
+// exposing the "local"/"mobile" distinction in the UI.
+const NUMBER_TYPE: NumberType = "mobile";
 
 function PurchaseConfirm({
   number,
@@ -38,7 +33,7 @@ function PurchaseConfirm({
   onCancel: () => void;
   onPurchased: () => void;
 }) {
-  const [quote, setQuote] = useState<UsNumberPricing | { error: string } | null>(null);
+  const [quote, setQuote] = useState<NumberPricing | { error: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [upgradePlanLimit, setUpgradePlanLimit] = useState<{ currentPlanId: PlanId; minPlanId: PlanId } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -115,7 +110,7 @@ function PurchaseConfirm({
 // once a purchase completes (`onPurchased`); every status row elsewhere on
 // the page updates on its own once Next revalidates this path.
 export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) {
-  const [areaCode, setAreaCode] = useState("");
+  const [digits, setDigits] = useState("");
   const [results, setResults] = useState<AvailableNumber[] | null>(null);
   const [confirming, setConfirming] = useState<AvailableNumber | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +120,7 @@ export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) 
     setError(null);
     setConfirming(null);
     startTransition(async () => {
-      const res = await searchNumbers(areaCode, NUMBER_TYPE);
+      const res = await searchNumbers(digits, NUMBER_TYPE);
       if ("error" in res) {
         setError(res.error);
         setResults(null);
@@ -138,19 +133,19 @@ export function NumberSearchPanel({ onPurchased }: { onPurchased: () => void }) 
   return (
     <div>
       <p className="sub" style={{ marginBottom: 10 }}>
-        Finds you a local business number that works for both calls and texts. This only looks up what&apos;s
+        Finds you a mobile business number that works for both calls and texts. This only looks up what&apos;s
         available — nothing is purchased until you confirm a specific number and its price on the next step.
       </p>
       <div className="row" style={{ gap: 8 }}>
         <input
           type="text"
           inputMode="numeric"
-          placeholder="Area code"
-          value={areaCode}
-          onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, "").slice(0, 3))}
-          style={{ width: 90 }}
+          placeholder="Preferred digits (optional)"
+          value={digits}
+          onChange={(e) => setDigits(e.target.value.replace(/\D/g, "").slice(0, 8))}
+          style={{ width: 160 }}
         />
-        <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending || areaCode.length !== 3}>
+        <button className="btn soft" type="button" onClick={handleSearch} disabled={isPending}>
           Search
         </button>
       </div>

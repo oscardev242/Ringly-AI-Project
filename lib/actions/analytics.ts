@@ -51,11 +51,11 @@ const OUTCOME_LABELS: Record<string, string> = {
 const MISSED_STATUSES = new Set(["no_answer", "busy", "canceled", "failed"]);
 
 function dayLabel(d: Date): string {
-  return d.toLocaleDateString("en-US", { weekday: "short" });
+  return d.toLocaleDateString("en-AU", { weekday: "short" });
 }
 
 function rangeLabel(from: Date, to: Date): string {
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const fmt = (d: Date) => d.toLocaleDateString("en-AU", { month: "short", day: "numeric" });
   return `${fmt(from)}–${fmt(to)}`;
 }
 

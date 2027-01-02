@@ -502,7 +502,7 @@ export default function Home() {
                     <h4>Live activity</h4>
                     <ul className="act">
                       <li>AI booked Maria Lopez for Friday 2:30 pm</li>
-                      <li>Missed call text-back sent to +1 555 014 2290</li>
+                      <li>Missed call text-back sent to 0412 345 678</li>
                       <li>AI answered an email from Aisha Khan</li>
                       <li>Reminder sent to Ken Ito</li>
                     </ul>

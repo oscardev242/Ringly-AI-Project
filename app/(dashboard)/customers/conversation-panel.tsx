@@ -18,7 +18,7 @@ const QUICK_EMAIL_TEMPLATES: { label: string; subject: string; body: string }[] 
 ];
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return new Date(iso).toLocaleString("en-AU", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function statusLabel(m: CustomerMessage): string | null {

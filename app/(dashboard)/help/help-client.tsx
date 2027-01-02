@@ -182,7 +182,7 @@ const ISSUE_SHORTCUTS: { label: string; faqId: string }[] = [
 ];
 
 function timeAgo(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-AU", {
     month: "short",
     day: "numeric",
     hour: "numeric",
